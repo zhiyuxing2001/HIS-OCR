@@ -1,0 +1,200 @@
+"""Build and stage the portable Windows test package.
+
+Run this from a Windows checkout with the build and development dependency
+groups installed:
+
+    uv sync --frozen --all-groups
+    uv run --frozen --all-groups python scripts/package_windows.py
+
+The resulting folder is ``dist/HIS-OCR/``. Runtime resources live next to the
+executable, matching ``AppPaths`` for a frozen application.
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import sys
+from datetime import UTC, datetime
+from importlib.metadata import PackageNotFoundError, version
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+DIST = ROOT / "dist"
+OUTPUT = DIST / "HIS-OCR"
+WORK = ROOT / "build" / "windows"
+APP_NAME = "HIS-OCR"
+RUNTIME_DISTRIBUTIONS = (
+    "PySide6-Essentials",
+    "onnxruntime",
+    "numpy",
+    "opencv-python-headless",
+    "shapely",
+    "pyclipper",
+)
+
+
+def _commit_id() -> str:
+    commit = os.environ.get("GITHUB_SHA", "")
+    if commit:
+        return commit[:12]
+    try:
+        return subprocess.check_output(
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=ROOT,
+            text=True,
+        ).strip()
+    except (OSError, subprocess.CalledProcessError):
+        return "unknown"
+
+
+def _clean() -> None:
+    for path in (WORK, OUTPUT):
+        if path.exists():
+            shutil.rmtree(path)
+
+
+def _build() -> None:
+    if sys.platform != "win32":
+        raise SystemExit("The Windows package must be built on Windows.")
+    WORK.mkdir(parents=True, exist_ok=True)
+    command = [
+        sys.executable,
+        "-m",
+        "PyInstaller",
+        "--noconfirm",
+        "--clean",
+        "--onedir",
+        "--windowed",
+        "--noupx",
+        "--name",
+        APP_NAME,
+        "--contents-directory",
+        "_internal",
+        "--paths",
+        str(ROOT),
+        "--collect-submodules",
+        "his_ocr",
+        "--distpath",
+        str(DIST),
+        "--workpath",
+        str(WORK),
+        "--specpath",
+        str(WORK),
+    ]
+    for distribution in RUNTIME_DISTRIBUTIONS:
+        command.extend(["--copy-metadata", distribution])
+    command.append(str(ROOT / "scripts" / "package_entry.py"))
+    subprocess.run(command, cwd=ROOT, check=True)
+
+
+def _write_samples(directory: Path) -> None:
+    import numpy as np
+    from PIL import Image
+
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from tests.support.synthetic import (
+        exam_report_image,
+        lab_report_image,
+        medical_record_image,
+        simple_text_image,
+    )
+
+    samples = {
+        "general.png": simple_text_image,
+        "exam_report.png": exam_report_image,
+        "lab_report.png": lab_report_image,
+        "medical_record.png": medical_record_image,
+    }
+    directory.mkdir(parents=True, exist_ok=True)
+    for name, make_image in samples.items():
+        bgr = make_image()
+        rgb = np.ascontiguousarray(bgr[:, :, ::-1])
+        Image.fromarray(rgb).save(directory / name, format="PNG")
+
+
+def _write_usage(path: Path, version_text: str, commit: str) -> None:
+    text = f"""HIS-OCR Windows 测试包
+
+版本：{version_text}
+构建提交：{commit}
+
+【使用方法】
+1. 把整个文件夹复制到 Windows 电脑的本地目录，不要只复制 HIS-OCR.exe。
+2. 双击 HIS-OCR.exe。不需要安装、管理员权限或网络连接。
+3. 窗口默认收起在主屏幕右侧的 OCR 标签；单击展开，拖动标签可调整贴边位置和边缘，鼠标移开后自动收起。
+4. 使用“文件上传”选择 samples 目录里的合成图片测试；使用“截图识别”或 Ctrl+Alt+Shift+O 截图。
+5. 展开后点击右上角 × 关闭窗口。
+
+【测试数据】
+samples/ 内只有合成图片，可直接用于测试。
+请不要输入真实患者数据；更多样本请使用合成图片或已批准的脱敏样本。
+
+【已知情况】
+- 这是测试构建，不是最终 Windows 10 发布版本，尚未完成 Windows 10 人工验收。
+- 可执行文件未签名，Windows SmartScreen 可能显示提示。
+- 当前不保存设置、历史或截图；关闭后结果会丢失。
+- 请保留 HIS-OCR.exe、_internal、assets、models、config、licenses 的相对位置。
+- 目标平台为 Windows 10 x64；构建环境为 GitHub Actions windows-latest。
+
+【反馈】
+记录 Windows 版本、屏幕缩放、操作步骤、实际现象和错误提示；不要附带真实患者数据。
+"""
+    path.write_text(text, encoding="utf-8-sig")
+
+
+def _write_build_info(path: Path, version_text: str, commit: str) -> None:
+    built_at = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
+    try:
+        pyinstaller_version = version("pyinstaller")
+    except PackageNotFoundError:
+        pyinstaller_version = "unknown"
+    lines = [
+        "HIS-OCR Windows test build",
+        f"Version: {version_text}",
+        f"Commit: {commit}",
+        f"Built at: {built_at}",
+        f"Python: {sys.version.split()[0]}",
+        f"PyInstaller: {pyinstaller_version}",
+        "Target: Windows 10 x64 test package (manual acceptance pending)",
+    ]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def _stage(version_text: str, commit: str) -> None:
+    if not (OUTPUT / f"{APP_NAME}.exe").is_file():
+        raise SystemExit(f"PyInstaller did not create {OUTPUT / (APP_NAME + '.exe')}")
+
+    for name in ("assets", "models", "config", "licenses"):
+        target = OUTPUT / name
+        if target.exists():
+            shutil.rmtree(target)
+        shutil.copytree(ROOT / name, target)
+
+    docs_dir = OUTPUT / "docs"
+    docs_dir.mkdir(exist_ok=True)
+    shutil.copy2(ROOT / "docs" / "windows-smoke.md", docs_dir / "windows-smoke.md")
+    _write_samples(OUTPUT / "samples")
+    _write_usage(OUTPUT / "使用说明.txt", version_text, commit)
+    _write_build_info(OUTPUT / "BUILD-INFO.txt", version_text, commit)
+
+
+def main() -> int:
+    if sys.platform != "win32":
+        print("Windows packaging must run on Windows.", file=sys.stderr)
+        return 1
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from his_ocr import __version__
+
+    _clean()
+    _build()
+    _stage(__version__, _commit_id())
+    print(f"Windows test package staged at {OUTPUT}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

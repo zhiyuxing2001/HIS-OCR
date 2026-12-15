@@ -27,6 +27,15 @@ uv run python -m his_ocr --self-check
 
 Windows-specific behavior must be validated on Windows 10 x64 before release; macOS preview is not a substitute. Use [`docs/windows-smoke.md`](docs/windows-smoke.md) for the M2 desktop smoke test; a passing `windows-latest` CI job is not a substitute for that gate.
 
+On Windows, the portable test package can be built locally with:
+
+```powershell
+uv sync --frozen --all-groups
+uv run --frozen --all-groups python scripts/package_windows.py
+```
+
+The result is `dist/HIS-OCR/`. The CI `Windows x64 test package` job builds the same folder and uploads it as an Actions artifact. These unsigned artifacts are for testing; final Windows 10 acceptance remains a separate gate.
+
 ## Ground rules
 
 - Do not add runtime network access, resource downloads, automatic updates, or telemetry.

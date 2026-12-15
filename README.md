@@ -2,7 +2,7 @@
 
 Offline OCR assistant for hospital HIS laboratory reports, imaging reports, and electronic medical records. The production target is a portable Windows 10 application that runs without network access, administrator rights, registry access, or writes outside its own folder.
 
-> **Status:** M2 preview implementation. The PySide6 edge-docked preview, screenshot region capture, local image picker, global screenshot shortcut, mode caching, and edit-protection flows are implemented. Windows packaging, installers, and final Windows 10 acceptance remain for later milestones. The manual Windows 10 smoke checklist is in [`docs/windows-smoke.md`](docs/windows-smoke.md).
+> **Status:** M2 preview implementation with an early Windows x64 test package built by CI. The PySide6 edge-docked preview, screenshot region capture, local image picker, global screenshot shortcut, mode caching, and edit-protection flows are implemented. Final packaging, installers, and Windows 10 acceptance remain for later milestones. The manual Windows 10 smoke checklist is in [`docs/windows-smoke.md`](docs/windows-smoke.md).
 
 ## Current capabilities
 
@@ -137,6 +137,12 @@ The first Windows 10 x64 desktop smoke is a manual gate because screenshot captu
 
 CI on `windows-latest` runs the complete automated suite and self-check. It is useful regression coverage but is not a substitute for Windows 10 acceptance with networking disabled.
 
+## Windows test package
+
+After the test matrix passes, a `Windows x64 test package` job on the main branch builds an unsigned PyInstaller onedir folder and uploads it as the artifact `HIS-OCR-windows-x64-test-<run number>`. Download it from the successful Actions run, extract all files, and run `HIS-OCR.exe`.
+
+The package contains `HIS-OCR.exe`, its `_internal` runtime, `assets/`, `models/`, `config/`, `licenses/`, `samples/` with synthetic report images, `使用说明.txt`, `BUILD-INFO.txt`, and the smoke checklist. Keep the folder structure intact. The executable is windowed; the workflow runs frozen self-check and OCR command paths before uploading. The artifact is retained for 30 days and is a test build, not Windows 10 acceptance.
+
 ## Repository layout
 
 ```text
@@ -181,4 +187,4 @@ data/                        Future runtime-only writable directory (not tracked
 1. **M1 — headless foundation (complete):** local OCR core, four plain-text modes, laboratory table baseline, synthetic tests, CI, and self-check.
 2. **M2 — macOS preview UI (current):** click-to-expand, draggable white-and-blue `OCR` edge dock, four-mode controls, screenshot and file-upload sources (screenshot default), cached mode switching, edit protection, global shortcut, and the first Windows smoke test.
 3. **M3 — quality and safety:** refine laboratory tables and mode fallbacks with approved de-identified samples; add table-line and layout hardening.
-4. **M4 — Windows release:** PyInstaller onedir packaging, Windows 10 offline and permission acceptance, and final resource/privacy review.
+4. **M4 — Windows release (planned):** finalize the PyInstaller onedir package, Windows 10 offline and permission acceptance, and final resource/privacy review. An unsigned CI-built test package is available for early testing.

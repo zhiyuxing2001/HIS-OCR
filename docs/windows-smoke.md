@@ -12,12 +12,22 @@ Use synthetic report images only. Do not use real patient data, identifiers, or 
 - User account: standard user / administrator
 - Network state: disconnected / connected
 - Display scaling and monitor count:
-- Python and `uv` versions:
-- Qt version from `uv run python -m his_ocr --self-check`:
+- Test build: packaged artifact / source checkout
+- Artifact name or `BUILD-INFO.txt` commit:
+- Python and `uv` versions (source run only):
+- Qt version (source run only):
 - Checkout revision:
 - Test image source (synthetic only):
 
 ## Preparation
+
+### Packaged test build
+
+Download the `HIS-OCR-windows-x64-test-<run number>` artifact from a successful main-branch Actions run, extract **all** files to a local folder, and run `HIS-OCR.exe`. The folder already contains the runtime, models, font, configuration, licenses, synthetic `samples/` images, and `使用说明.txt`.
+
+The packaged executable is windowed, so it does not print the self-check report. CI runs the frozen self-check and OCR smoke paths before uploading the artifact.
+
+### Source checkout
 
 From the repository root:
 
@@ -65,14 +75,14 @@ uv run python -B -m his_ocr
 - [ ] The custom image picker opens; it is not the Windows common file dialog.
 - [ ] The picker lists local fixed/removable drives and local folders only. Mapped network drives and UNC paths are not available.
 - [ ] Directories with symlinks/junctions to remote locations are not traversed.
-- [ ] Selecting `smoke-lab.png` starts recognition automatically.
+- [ ] Selecting `smoke-lab.png` (source build) or `samples\lab_report.png` (packaged build) starts recognition automatically.
 - [ ] The result identifies the source file name and the configured recognition mode.
 - [ ] Selecting an unsupported or corrupt file shows an error and does not crash.
 - [ ] No PDF, multiple-file, or batch selection is possible.
 
 ### Screenshot recognition
 
-- [ ] Display `smoke-lab.png` in another window and select `截图识别`, then use the action button.
+- [ ] Display `smoke-lab.png` (source build) or `samples\lab_report.png` (packaged build) in another window and select `截图识别`, then use the action button.
 - [ ] The main window hides, a frozen-screen selection overlay appears, and the window restores after selection or cancellation.
 - [ ] Dragging selects a region; `Esc` and right click cancel.
 - [ ] The OCR result appears only for the selected region.
@@ -124,5 +134,6 @@ uv run python -B -m his_ocr
 - Source, mode, recent files, and the dock edge and position are not persisted; the dock resets to the right edge at launch. The expanded panel cannot be dragged or resized; reposition it by dragging the collapsed tab.
 - One display is captured per screenshot; cross-screen selection is not supported.
 - Files and screenshots are limited to the documented image formats and pixel limits.
-- No PDF, batch, history, tray mode, installer, or packaged executable exists in M2.
-- Package, installer, and final Windows 10 acceptance are M4 work.
+- No PDF, batch, history, tray mode, or installer exists in this version.
+- The CI-built Windows test package is unsigned and is not a substitute for final Windows 10 acceptance.
+- Final package signing, installer decisions, and final Windows 10 acceptance are M4 work.

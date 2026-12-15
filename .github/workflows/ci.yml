@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -49,3 +50,77 @@ jobs:
 
       - name: Run self-check
         run: uv run python -m his_ocr --self-check
+
+  package-windows:
+    name: Windows x64 test package
+    runs-on: windows-latest
+    needs: test
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    env:
+      ORT_DISABLE_TELEMETRY: "1"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Install Python
+        run: uv python install 3.13
+
+      - name: Install packaging dependencies
+        run: uv sync --frozen --all-groups
+
+      - name: Build portable Windows test package
+        run: uv run --frozen --all-groups python scripts/package_windows.py
+
+      - name: Smoke-test packaged self-check
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $package = (Resolve-Path "dist\HIS-OCR").Path
+          $exe = Join-Path $package "HIS-OCR.exe"
+          $proc = Start-Process -FilePath $exe -ArgumentList "--self-check" -WorkingDirectory $package -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw "Frozen self-check failed with exit code $($proc.ExitCode)" }
+
+      - name: Smoke-test packaged OCR path
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $package = (Resolve-Path "dist\HIS-OCR").Path
+          $exe = Join-Path $package "HIS-OCR.exe"
+          $proc = Start-Process -FilePath $exe -ArgumentList @("--ocr-file", "samples\lab_report.png", "--mode", "lab_report") -WorkingDirectory $package -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw "Frozen OCR smoke test failed with exit code $($proc.ExitCode)" }
+
+      - name: Smoke-test packaged GUI startup
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $package = (Resolve-Path "dist\HIS-OCR").Path
+          $exe = Join-Path $package "HIS-OCR.exe"
+          $env:QT_QPA_PLATFORM = "offscreen"
+          $proc = Start-Process -FilePath $exe -WorkingDirectory $package -PassThru
+          try {
+            Start-Sleep -Seconds 10
+            if ($proc.HasExited) { throw "Packaged GUI exited early with code $($proc.ExitCode)" }
+          } finally {
+            if (-not $proc.HasExited) { Stop-Process -Id $proc.Id -Force }
+          }
+
+      - name: Write package summary
+        shell: pwsh
+        run: |
+          $package = (Resolve-Path "dist\HIS-OCR").Path
+          $size = (Get-ChildItem $package -Recurse -File | Measure-Object Length -Sum).Sum
+          "Windows test package built at $package ($([math]::Round($size / 1MB, 1)) MB, unsigned)." | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
+      - name: Upload Windows test package
+        uses: actions/upload-artifact@v4
+        with:
+          name: HIS-OCR-windows-x64-test-${{ github.run_number }}
+          path: dist/HIS-OCR
+          if-no-files-found: error
+          retention-days: 30
