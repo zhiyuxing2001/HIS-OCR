@@ -12,6 +12,18 @@ from .diagnostics import run_self_check
 from .modes import DEFAULT_MODE, MODE_DISPLAY_NAMES, RecognitionMode
 
 
+def _make_console_output_unicode_safe() -> None:
+    """Avoid crashing when the console encoding cannot represent Chinese text."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is None:
+            continue
+        try:
+            reconfigure(errors="replace")
+        except (AttributeError, OSError, ValueError):
+            pass
+
+
 def build_parser() -> argparse.ArgumentParser:
     mode_help = "；".join(
         f"{mode.value}={MODE_DISPLAY_NAMES[mode]}" for mode in RecognitionMode
@@ -45,6 +57,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    _make_console_output_unicode_safe()
     parser = build_parser()
     args = parser.parse_args(argv)
 
