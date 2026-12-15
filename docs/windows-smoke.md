@@ -1,0 +1,128 @@
+# Windows 10 Manual Smoke Checklist
+
+This checklist covers the M2 desktop preview. It must be run on a real Windows 10 x64 desktop; the GitHub Actions `windows-latest` job and its offscreen Qt tests are automated regression coverage, not Windows 10 acceptance.
+
+Use synthetic report images only. Do not use real patient data, identifiers, or production screenshots.
+
+## Record the environment
+
+- Date:
+- Tester:
+- Windows edition and build:
+- User account: standard user / administrator
+- Network state: disconnected / connected
+- Display scaling and monitor count:
+- Python and `uv` versions:
+- Qt version from `uv run python -m his_ocr --self-check`:
+- Checkout revision:
+- Test image source (synthetic only):
+
+## Preparation
+
+From the repository root:
+
+```powershell
+uv sync --frozen
+uv run python -B -m his_ocr --self-check
+```
+
+Create a synthetic laboratory report image for the smoke test:
+
+```powershell
+uv run python -c "from PIL import Image; from tests.support.synthetic import lab_report_image; Image.fromarray(lab_report_image()[:, :, ::-1]).save('smoke-lab.png')"
+```
+
+The application code itself does not write this file; the command creates a synthetic test image for the manual test. Run the application with bytecode caching disabled so source-checkout `__pycache__` writes do not obscure the observation:
+
+```powershell
+uv run python -B -m his_ocr
+```
+
+## Checklist
+
+### Startup and window
+
+- [ ] The application starts without an administrator prompt.
+- [ ] The window opens as a collapsed tab at the right edge of the primary display and stays on top.
+- [ ] The collapsed tab shows only `OCR`, with no `HIS` text.
+- [ ] The collapsed tab and expanded panel have a white background and a blue border.
+- [ ] Hovering the collapsed tab does not expand it; clicking the tab expands the panel.
+- [ ] Moving the mouse away collapses the panel after a short delay.
+- [ ] Dragging the collapsed tab within the primary display moves it, and releasing snaps it to the nearest edge.
+- [ ] The tab can be positioned at different places along an edge, and the expanded panel opens at that position.
+- [ ] Repositioning works for the left, right, top, and bottom edges; the tab changes between vertical and horizontal orientation with its chevron pointing toward the open direction.
+- [ ] The panel stays expanded while the result editor has keyboard focus, even when the mouse moves away.
+- [ ] The panel uses buttons for source and recognition-mode selection instead of radio buttons or a combo box.
+- [ ] Dragging the collapsed tab does not open the panel; only a click does.
+- [ ] The expanded panel is not draggable or resizable, and its close control is the `×` button in the header.
+- [ ] The default source is `截图识别` and the default mode is `通用识别` (visible after the panel expands).
+- [ ] The engine status moves from loading to ready; the action button becomes enabled.
+- [ ] The global-shortcut hint is shown and the engine reports no startup error.
+
+### File upload
+
+- [ ] Selecting the `文件上传` button changes the action button to `选择图片` and does not clear the current result.
+- [ ] The custom image picker opens; it is not the Windows common file dialog.
+- [ ] The picker lists local fixed/removable drives and local folders only. Mapped network drives and UNC paths are not available.
+- [ ] Directories with symlinks/junctions to remote locations are not traversed.
+- [ ] Selecting `smoke-lab.png` starts recognition automatically.
+- [ ] The result identifies the source file name and the configured recognition mode.
+- [ ] Selecting an unsupported or corrupt file shows an error and does not crash.
+- [ ] No PDF, multiple-file, or batch selection is possible.
+
+### Screenshot recognition
+
+- [ ] Display `smoke-lab.png` in another window and select `截图识别`, then use the action button.
+- [ ] The main window hides, a frozen-screen selection overlay appears, and the window restores after selection or cancellation.
+- [ ] Dragging selects a region; `Esc` and right click cancel.
+- [ ] The OCR result appears only for the selected region.
+- [ ] A capture with a display scale of 100%, 125%, or 150% (whichever is available) produces the correct result and does not capture only part of the selection.
+- [ ] No screenshot file is created in the checkout, `data/`, or the system temporary directory.
+
+### Global shortcut and source behavior
+
+- [ ] With the panel collapsed, focus another application, press `Ctrl+Alt+Shift+O`, and verify that the flat overlay appears.
+- [ ] After capture or cancellation, click the collapsed tab and verify that the source selector is now `截图识别`.
+- [ ] The shortcut still starts screenshot mode when the source was previously `文件上传`.
+- [ ] The shortcut is ignored while the image picker or a confirmation dialog is open.
+- [ ] The shortcut works while the application window is not focused.
+- [ ] If registration fails because another application owns the combination, a warning is shown and the in-window screenshot button still works.
+- [ ] A modal file picker, warning dialog, or confirmation prompt prevents the panel from collapsing behind it.
+
+### Mode switching, editing, and copy
+
+- [ ] With a successful result displayed, use the four mode buttons to switch between all four recognition modes. The text updates without re-capturing or re-reading the image.
+- [ ] For the synthetic laboratory image, `检验报告识别` produces compact lines such as `WBC 12*10^8/L↑`.
+- [ ] Editing the result and switching modes shows the discard confirmation; Cancel keeps the edited text and reverts the mode selector.
+- [ ] Editing the result and starting a new recognition shows the discard confirmation; Cancel leaves the current result untouched.
+- [ ] A failed new recognition leaves the previous successful result visible and shows an error message.
+- [ ] `复制文本` copies the current edited text only; warnings are not present in the pasted text.
+- [ ] Clicking the `×` header button while text is edited shows the confirmation; Cancel keeps the window open.
+
+### Local/offline constraints
+
+- [ ] With networking disabled, startup, file selection, screenshot capture, OCR, mode switching, and copy still work.
+- [ ] Resource Monitor or Process Monitor shows no network connections or downloads by the application.
+- [ ] The application requests no administrator privileges and starts no installer.
+- [ ] The application code makes no direct registry writes. Record any registry reads/writes attributable to Qt or the Windows platform, together with the operation and stack/process context.
+- [ ] The application code writes no files outside `data/`; Qt/OS cache behavior, if any, is recorded separately.
+- [ ] No diagnostics, history, screenshots, or OCR text are written to disk.
+- [ ] The clipboard is used only by `复制文本`; no clipboard image is read.
+
+## Result
+
+- Overall result: PASS / FAIL / PARTIAL
+- Failed or unverified steps:
+- Registry access observed (operation, key, attributed process/module):
+- Files written outside `data/` (if any):
+- Network activity observed (should be none):
+- Follow-up issues:
+- Windows 10 acceptance status: PASS / PENDING
+
+## Known preview limitations
+
+- Source, mode, recent files, and the dock edge and position are not persisted; the dock resets to the right edge at launch. The expanded panel cannot be dragged or resized; reposition it by dragging the collapsed tab.
+- One display is captured per screenshot; cross-screen selection is not supported.
+- Files and screenshots are limited to the documented image formats and pixel limits.
+- No PDF, batch, history, tray mode, installer, or packaged executable exists in M2.
+- Package, installer, and final Windows 10 acceptance are M4 work.

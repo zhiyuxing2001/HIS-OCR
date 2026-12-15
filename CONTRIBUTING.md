@@ -12,28 +12,37 @@ Requirements:
 ```bash
 uv sync
 uv run python -m his_ocr --self-check
+uv run python -m his_ocr
 ```
 
 Before submitting a change, run:
 
 ```bash
+uv lock --check
 uv run ruff check his_ocr tests scripts
 uv run ruff format --check his_ocr tests scripts
 uv run python -m pytest
 uv run python -m his_ocr --self-check
 ```
 
-Windows-specific behavior must be validated on Windows 10 x64 before release; macOS preview is not a substitute.
+Windows-specific behavior must be validated on Windows 10 x64 before release; macOS preview is not a substitute. Use [`docs/windows-smoke.md`](docs/windows-smoke.md) for the M2 desktop smoke test; a passing `windows-latest` CI job is not a substitute for that gate.
 
 ## Ground rules
 
 - Do not add runtime network access, resource downloads, automatic updates, or telemetry.
 - Do not add registry access or use QSettings.
 - The application must write only below its own `data/` directory. Do not use AppData, ProgramData, or the system temporary directory.
+- Do not write screenshots, OCR results, history, or production logs to disk. The desktop preview keeps its current result in memory only.
 - Do not commit real patient data. Use synthetic samples or approved de-identified data only.
 - Bundle every runtime dependency, model, font, dictionary, and license with the application.
-- Runtime assets must be covered by the manifest and pinned by SHA-256. Use `scripts/fetch_assets.py` during development when asset updates are approved.
+- Bundled third-party runtime assets must be covered by the manifest and pinned by SHA-256. Use `scripts/fetch_assets.py` during development when asset updates are approved.
 - Keep OCR resources local. Do not introduce an online service as a fallback.
+- Do not import the upstream `rapidocr` package from application runtime code. The trimmed local core lives under `his_ocr/ocr/rapidocr_core/`; use RapidOCR only as a development reference dependency.
+- When changing a RapidOCR-derived source file, keep the prominent modification notice and record the source path and changes in [`licenses/rapidocr/MODIFICATIONS.md`](licenses/rapidocr/MODIFICATIONS.md).
+- Do not add native file dialogs, Shell icon providers, QStandardPaths, QDesktopServices, QProcess, or subprocess calls to application code. Use the custom local picker in `his_ocr/ui/file_picker.py`.
+- Native OS calls and `ctypes` imports must stay under `his_ocr/ui/native/`. Do not call Win32, Carbon, CoreGraphics, or other platform APIs from UI logic, the OCR core, or the report builders.
+- Clipboard use is output-only: do not read clipboard images or add clipboard-image recognition.
+- UI tests must run with `QT_QPA_PLATFORM=offscreen`, use synthetic images and fake services, and avoid real screen capture or real global-hotkey registration. Changes to screenshot capture, DPI mapping, the file picker, the global shortcut, or the dock's click, drag, edge snapping, and collapse behavior also need manual validation on a real desktop; Windows CI alone is not sufficient.
 
 ## Branching and pull requests
 
@@ -65,6 +74,7 @@ Allowed types include `feat`, `fix`, `docs`, `test`, `refactor`, `chore`, `build
 
 - Change dependency constraints only for a concrete reason and keep macOS and Windows on the same resolved versions.
 - Commit both `pyproject.toml` and `uv.lock` when dependencies change.
+- Runtime dependencies must stay trimmed; development-only packages such as `rapidocr` belong in the dev group and must not be imported by the application runtime.
 - When adding or replacing an asset, update the pinned hash, source, version, and license fields in `assets/manifest.ini`, and update the asset tests.
 - Do not edit verified binaries by hand. Re-fetch them from the recorded source instead.
 - Preserve third-party license files and attribution.

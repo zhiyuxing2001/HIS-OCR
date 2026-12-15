@@ -4,6 +4,7 @@
 
 ## Validation
 
+- [ ] `uv lock --check`
 - [ ] `uv run ruff check his_ocr tests scripts`
 - [ ] `uv run ruff format --check his_ocr tests scripts`
 - [ ] `uv run python -m pytest`
@@ -15,7 +16,18 @@
 - [ ] No runtime network access, downloads, automatic updates, or telemetry added
 - [ ] No registry access or writes outside the application `data/` directory added
 - [ ] No real patient data, identifiers, or production screenshots included
-- [ ] New or changed offline assets are pinned, hashed, licensed, and recorded in `assets/manifest.ini`
+- [ ] New or changed third-party offline assets are pinned, hashed, licensed, and recorded in `assets/manifest.ini`
+- [ ] Application runtime code does not import the upstream `rapidocr` package; vendor modifications are recorded in `licenses/rapidocr/MODIFICATIONS.md`
+- [ ] UI code does not use native file dialogs, Shell providers, QStandardPaths, QDesktopServices, QProcess, subprocess calls, or QSettings
+- [ ] Screenshots, OCR results, and history remain in memory; no hidden disk persistence was added
+- [ ] Native OS calls and `ctypes` remain under `his_ocr/ui/native/`
+
+## UI validation
+
+- [ ] Offscreen `pytest-qt` UI tests cover the changed behavior
+- [ ] No real screen capture or global-hotkey registration is required by automated tests
+- [ ] Manual desktop validation was performed for screenshot capture, DPI behavior, the local picker, the global hotkey, or the click/drag/collapse dock when those paths changed
+- [ ] Windows 10 smoke checklist in `docs/windows-smoke.md` was run or explicitly marked pending
 
 ## Notes
 

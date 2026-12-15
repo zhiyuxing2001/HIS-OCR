@@ -12,6 +12,7 @@ from pathlib import Path
 from .assets import AssetManifestError, AssetRepository, AssetSpec
 from .bootstrap import ORT_TELEMETRY_ENV
 from .paths import AppPaths
+from .report.config import ReportConfigError, load_report_config
 
 REQUIRED_ASSET_KINDS = ("det_model", "rec_model", "ui_font")
 RUNTIME_DISTRIBUTIONS = (
@@ -21,8 +22,6 @@ RUNTIME_DISTRIBUTIONS = (
     "opencv-python-headless",
     "shapely",
     "pyclipper",
-    "omegaconf",
-    "colorlog",
 )
 RUNTIME_IMPORTS = (
     "PySide6.QtCore",
@@ -32,8 +31,6 @@ RUNTIME_IMPORTS = (
     "numpy",
     "shapely",
     "pyclipper",
-    "omegaconf",
-    "colorlog",
 )
 
 
@@ -113,6 +110,25 @@ def _runtime_dependencies_check() -> Check:
     return Check("运行时依赖", not problems, detail)
 
 
+def _report_config_check(paths: AppPaths) -> Check:
+    try:
+        config = load_report_config(paths.config_dir)
+    except ReportConfigError as exc:
+        return Check("报告配置", False, str(exc))
+
+    lab_labels = sum(
+        len(getattr(config.lab_columns, role))
+        for role in ("item", "result", "unit", "flag", "reference")
+    )
+    return Check(
+        "报告配置",
+        True,
+        f"检查报告标题 {len(config.exam_headings)} 个，"
+        f"病历标题 {len(config.medical_record_headings)} 个，"
+        f"检验列名 {lab_labels} 个",
+    )
+
+
 def _check_onnx_model(spec: AssetSpec) -> Check:
     try:
         import onnxruntime as ort
@@ -173,6 +189,7 @@ def run_self_check(root: Path | None = None) -> SelfCheckReport:
     )
 
     checks.append(_runtime_dependencies_check())
+    checks.append(_report_config_check(paths))
 
     try:
         repository = AssetRepository.load(paths)
