@@ -26,7 +26,7 @@
 
 - [ ] Offscreen `pytest-qt` UI tests cover the changed behavior
 - [ ] No real screen capture or global-hotkey registration is required by automated tests
-- [ ] Manual desktop validation was performed for screenshot capture, DPI behavior, the local picker, the global hotkey, or the click/drag/collapse dock when those paths changed
+- [ ] Manual desktop validation was performed for screenshot capture, DPI behavior, the local picker, the global hotkey, the click/drag/collapse dock, taskbar visibility, or post-recognition delivery when those paths changed
 - [ ] Windows 10 smoke checklist in `docs/windows-smoke.md` was run or explicitly marked pending
 
 ## Notes

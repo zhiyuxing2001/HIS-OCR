@@ -59,6 +59,13 @@ def test_crop_rejects_empty_selection() -> None:
         )
 
 
+def test_overlay_is_a_tool_window() -> None:
+    overlay = ScreenshotOverlay(_image(), QRect(0, 0, 100, 50))
+
+    assert overlay.windowFlags() & Qt.WindowType.Tool
+    assert overlay.testAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow)
+
+
 def test_overlay_drag_emits_logical_selection(qtbot) -> None:
     overlay = ScreenshotOverlay(_image(), QRect(0, 0, 100, 50))
     qtbot.addWidget(overlay)

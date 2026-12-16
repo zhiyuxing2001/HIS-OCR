@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLayout,
+    QMenu,
     QPlainTextEdit,
     QPushButton,
     QSizePolicy,
@@ -24,9 +25,12 @@ from PySide6.QtWidgets import (
 from ..modes import (
     DEFAULT_INPUT_SOURCE,
     DEFAULT_MODE,
+    DEFAULT_POST_RECOGNITION_ACTION,
     INPUT_SOURCE_DISPLAY_NAMES,
     MODE_DISPLAY_NAMES,
+    POST_RECOGNITION_ACTION_DISPLAY_NAMES,
     InputSource,
+    PostRecognitionAction,
     RecognitionMode,
 )
 from ..report.types import ReportWarning
@@ -68,6 +72,9 @@ QLabel#tabChevron {
     font-size: 18px;
 }
 QLabel#currentSourceLabel {
+    color: #6B7280;
+}
+QLabel#optionLabel {
     color: #6B7280;
 }
 QLabel#hotkeyLabel {
@@ -165,6 +172,23 @@ QPlainTextEdit#resultEditor:disabled {
 }
 """
 
+_CONTEXT_MENU_STYLE = """
+QMenu {
+    background-color: #FFFFFF;
+    border: 1px solid #C9D8F5;
+    border-radius: 6px;
+    padding: 4px;
+}
+QMenu::item {
+    padding: 6px 22px;
+    color: #1F2937;
+}
+QMenu::item:selected {
+    background-color: #E8F1FF;
+    color: #1D4ED8;
+}
+"""
+
 
 def is_vertical_edge(edge: Qt.Edge) -> bool:
     return edge in (Qt.Edge.LeftEdge, Qt.Edge.RightEdge)
@@ -244,6 +268,7 @@ class _CollapsedTab(QWidget):
     drag_started = Signal(QPoint)
     drag_moved = Signal(QPoint)
     drag_finished = Signal()
+    context_menu_requested = Signal(QPoint)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -292,6 +317,10 @@ class _CollapsedTab(QWidget):
             return
         super().mouseReleaseEvent(event)
 
+    def contextMenuEvent(self, event) -> None:
+        self.context_menu_requested.emit(event.globalPos())
+        event.accept()
+
 
 class MainWindow(QWidget):
     source_selected = Signal(object)
@@ -303,6 +332,7 @@ class MainWindow(QWidget):
         super().__init__()
         self._source = DEFAULT_INPUT_SOURCE
         self._mode = DEFAULT_MODE
+        self._post_action = DEFAULT_POST_RECOGNITION_ACTION
         self._engine_ready = False
         self._busy = False
         self._has_result = False
@@ -317,14 +347,17 @@ class MainWindow(QWidget):
         self._dock_anchor = self._available_geometry().center().y()
         self._drag_start_cursor: QPoint | None = None
         self._drag_start_geometry: QRect | None = None
+        self._hold_for_result = False
 
         self.setWindowTitle("HIS-OCR")
         self.setWindowFlags(
-            Qt.WindowType.Window
+            Qt.WindowType.Tool
             | Qt.WindowType.FramelessWindowHint
             | Qt.WindowType.WindowStaysOnTopHint
         )
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_QuitOnClose, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow, True)
 
         self._message_timer = QTimer(self)
         self._message_timer.setSingleShot(True)
@@ -352,6 +385,10 @@ class MainWindow(QWidget):
         return self._mode
 
     @property
+    def post_recognition_action(self) -> PostRecognitionAction:
+        return self._post_action
+
+    @property
     def is_collapsed(self) -> bool:
         return self._collapsed
 
@@ -377,7 +414,7 @@ class MainWindow(QWidget):
 
         self._collapsed_page = _CollapsedTab(self._panel)
         self._collapsed_page.setObjectName("collapsedPage")
-        self._collapsed_page.setToolTip("单击展开，拖动可调整贴边位置")
+        self._collapsed_page.setToolTip("单击展开，拖动可调整贴边位置，右键退出")
         self._collapsed_page.setCursor(Qt.CursorShape.PointingHandCursor)
         self._tab_layout = QGridLayout(self._collapsed_page)
         self._tab_layout.setSpacing(2)
@@ -399,6 +436,7 @@ class MainWindow(QWidget):
         self._collapsed_page.drag_started.connect(self._start_tab_drag)
         self._collapsed_page.drag_moved.connect(self._move_tab_drag)
         self._collapsed_page.drag_finished.connect(self._finish_tab_drag)
+        self._collapsed_page.context_menu_requested.connect(self._show_tab_context_menu)
 
         self._expanded_page = QWidget(self._panel)
         self._expanded_page.setObjectName("expandedPage")
@@ -421,8 +459,8 @@ class MainWindow(QWidget):
         self._close_button = QPushButton("×", self._expanded_page)
         self._close_button.setObjectName("closeButton")
         self._close_button.setFixedSize(26, 26)
-        self._close_button.setToolTip("关闭")
-        self._close_button.clicked.connect(self.close)
+        self._close_button.setToolTip("收起")
+        self._close_button.clicked.connect(self.collapse)
         header.addWidget(self._title_label)
         header.addStretch(1)
         header.addWidget(self._status_label)
@@ -471,6 +509,28 @@ class MainWindow(QWidget):
             mode_grid.addWidget(button, button_id // 2, button_id % 2)
         self._mode_group.idClicked.connect(self._on_mode_clicked)
         expanded_layout.addLayout(mode_grid)
+
+        post_action_row = QHBoxLayout()
+        post_action_row.setSpacing(8)
+        post_action_label = QLabel("识别后", self._expanded_page)
+        post_action_label.setObjectName("optionLabel")
+        post_action_row.addWidget(post_action_label)
+        self._post_action_group = QButtonGroup(self)
+        self._post_action_group.setExclusive(True)
+        self._post_action_buttons: dict[PostRecognitionAction, QPushButton] = {}
+        self._post_action_by_id: dict[int, PostRecognitionAction] = {}
+        for button_id, action in enumerate(PostRecognitionAction):
+            button = QPushButton(
+                POST_RECOGNITION_ACTION_DISPLAY_NAMES[action],
+                self._expanded_page,
+            )
+            self._configure_choice_button(button)
+            self._post_action_group.addButton(button, button_id)
+            self._post_action_buttons[action] = button
+            self._post_action_by_id[button_id] = action
+            post_action_row.addWidget(button, 1)
+        self._post_action_group.idClicked.connect(self._on_post_action_clicked)
+        expanded_layout.addLayout(post_action_row)
 
         self._action_button = QPushButton(self._expanded_page)
         self._action_button.setObjectName("actionButton")
@@ -531,13 +591,19 @@ class MainWindow(QWidget):
             self._file_source_button, self._mode_buttons[RecognitionMode.GENERAL]
         )
         self.setTabOrder(
-            self._mode_buttons[RecognitionMode.GENERAL], self._action_button
+            self._mode_buttons[RecognitionMode.GENERAL],
+            self._post_action_buttons[PostRecognitionAction.SHOW_WINDOW],
+        )
+        self.setTabOrder(
+            self._post_action_buttons[PostRecognitionAction.SHOW_WINDOW],
+            self._action_button,
         )
         self.setTabOrder(self._action_button, self._editor)
         self.setTabOrder(self._editor, self._copy_button)
 
         self._screenshot_source_button.setChecked(True)
         self._mode_buttons[self._mode].setChecked(True)
+        self._post_action_buttons[self._post_action].setChecked(True)
         self._update_action_text()
 
     @staticmethod
@@ -638,7 +704,17 @@ class MainWindow(QWidget):
         if self._collapsed:
             return
         self._collapsed = True
+        self._hold_for_result = False
         self._apply_dock_state()
+
+    def present_result(self) -> None:
+        """Open and keep the panel visible until the pointer enters it."""
+        self._collapse_timer.stop()
+        if self._auto_hide:
+            self._hold_for_result = True
+        if self._collapsed:
+            self.expand()
+        self.raise_()
 
     def _start_tab_drag(self, press_position: QPoint) -> None:
         if not self._collapsed:
@@ -717,6 +793,12 @@ class MainWindow(QWidget):
             return
 
         position = self._cursor_position()
+        if self._hold_for_result:
+            if self._pointer_in_expanded_window(position):
+                self._hold_for_result = False
+            else:
+                self._collapse_timer.stop()
+                return
         if self._pointer_in_expanded_window(position) or self._editor.hasFocus():
             self._collapse_timer.stop()
         elif not self._collapse_timer.isActive():
@@ -729,6 +811,7 @@ class MainWindow(QWidget):
             or self._modal_blocking_collapse()
             or self._editor.hasFocus()
             or self._pointer_in_expanded_window(self._cursor_position())
+            or self._hold_for_result
         ):
             return
         self.collapse()
@@ -752,6 +835,8 @@ class MainWindow(QWidget):
             button.setEnabled(selectors_enabled)
         for button in self._mode_buttons.values():
             button.setEnabled(selectors_enabled)
+        for button in self._post_action_buttons.values():
+            button.setEnabled(selectors_enabled)
         self._action_button.setEnabled(self._engine_ready and not self._busy)
 
         editable = self._engine_ready and not self._busy and self._has_result
@@ -774,6 +859,12 @@ class MainWindow(QWidget):
             return
         self._mode = mode
         self.mode_selected.emit(mode)
+
+    def _on_post_action_clicked(self, button_id: int) -> None:
+        action = self._post_action_by_id.get(button_id)
+        if action is None or action is self._post_action:
+            return
+        self._post_action = action
 
     def _on_editor_text_changed(self) -> None:
         self._copy_button.setEnabled(bool(self._editor.toPlainText()))
@@ -862,11 +953,23 @@ class MainWindow(QWidget):
     def set_close_handler(self, handler: Callable[[], bool] | None) -> None:
         self._close_handler = handler
 
+    def _build_tab_menu(self) -> QMenu:
+        menu = QMenu(self)
+        menu.setStyleSheet(_CONTEXT_MENU_STYLE)
+        exit_action = menu.addAction("退出")
+        exit_action.triggered.connect(self.close)
+        return menu
+
+    def _show_tab_context_menu(self, global_position: QPoint) -> None:
+        menu = self._build_tab_menu()
+        menu.exec(global_position)
+
     def closeEvent(self, event: QCloseEvent) -> None:
         if self._close_handler is not None and not self._close_handler():
             event.ignore()
             return
         self._closing = True
+        self._hold_for_result = False
         self._visibility_timer.stop()
         self._collapse_timer.stop()
         event.accept()

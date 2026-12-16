@@ -54,6 +54,7 @@ uv run python -B -m his_ocr
 
 - [ ] The application starts without an administrator prompt.
 - [ ] The window opens as a collapsed tab at the right edge of the primary display and stays on top.
+- [ ] No application button appears in the Windows taskbar; only the floating OCR tab is visible.
 - [ ] The collapsed tab shows only `OCR`, with no `HIS` text.
 - [ ] The collapsed tab and expanded panel have a white background and a blue border.
 - [ ] Hovering the collapsed tab does not expand it; clicking the tab expands the panel.
@@ -64,7 +65,10 @@ uv run python -B -m his_ocr
 - [ ] The panel stays expanded while the result editor has keyboard focus, even when the mouse moves away.
 - [ ] The panel uses buttons for source and recognition-mode selection instead of radio buttons or a combo box.
 - [ ] Dragging the collapsed tab does not open the panel; only a click does.
-- [ ] The expanded panel is not draggable or resizable, and its close control is the `×` button in the header.
+- [ ] The expanded panel is not draggable or resizable.
+- [ ] The `×` header control collapses back to the floating tab and preserves the result/edit text; it does not exit the application.
+- [ ] Right-clicking the floating tab shows a context menu containing `退出`; selecting it exits the application and leaves no process behind.
+- [ ] The taskbar has no application button before, during, or immediately after this expanded-window test.
 - [ ] The default source is `截图识别` and the default mode is `通用识别` (visible after the panel expands).
 - [ ] The engine status moves from loading to ready; the action button becomes enabled.
 - [ ] The global-shortcut hint is shown and the engine reports no startup error.
@@ -88,6 +92,7 @@ uv run python -B -m his_ocr
 - [ ] The OCR result appears only for the selected region.
 - [ ] A capture with a display scale of 100%, 125%, or 150% (whichever is available) produces the correct result and does not capture only part of the selection.
 - [ ] No screenshot file is created in the checkout, `data/`, or the system temporary directory.
+- [ ] The full-screen screenshot overlay adds no taskbar button.
 
 ### Global shortcut and source behavior
 
@@ -107,7 +112,18 @@ uv run python -B -m his_ocr
 - [ ] Editing the result and starting a new recognition shows the discard confirmation; Cancel leaves the current result untouched.
 - [ ] A failed new recognition leaves the previous successful result visible and shows an error message.
 - [ ] `复制文本` copies the current edited text only; warnings are not present in the pasted text.
-- [ ] Clicking the `×` header button while text is edited shows the confirmation; Cancel keeps the window open.
+- [ ] Clicking `×` while text is edited returns to the tab without discarding the edits or showing a discard confirmation.
+- [ ] With edited text, selecting `退出` from the floating-tab context menu shows a confirmation; Cancel keeps the application and edited text.
+
+### Recognition completion action
+
+- [ ] The panel shows an `识别后` option with `显示窗口` and `自动复制到剪贴板`; `显示窗口` is selected at launch.
+- [ ] With `显示窗口`, completing OCR while the dock is collapsed expands the panel and keeps it visible until the pointer enters it or it is collapsed.
+- [ ] With `自动复制到剪贴板`, completing OCR through the global shortcut copies the result to the clipboard.
+- [ ] With `自动复制到剪贴板`, a collapsed dock stays collapsed after OCR; pasted text contains no warnings.
+- [ ] Switching recognition modes does not copy text automatically.
+- [ ] The `复制文本` button still works in both completion modes.
+- [ ] The completion choice resets to `显示窗口` after a restart.
 
 ### Local/offline constraints
 
@@ -117,7 +133,7 @@ uv run python -B -m his_ocr
 - [ ] The application code makes no direct registry writes. Record any registry reads/writes attributable to Qt or the Windows platform, together with the operation and stack/process context.
 - [ ] The application code writes no files outside `data/`; Qt/OS cache behavior, if any, is recorded separately.
 - [ ] No diagnostics, history, screenshots, or OCR text are written to disk.
-- [ ] The clipboard is used only by `复制文本`; no clipboard image is read.
+- [ ] The clipboard is written only by `复制文本` or the selected automatic-copy completion action; no clipboard image is read.
 
 ## Result
 

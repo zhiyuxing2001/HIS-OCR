@@ -1,11 +1,11 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, Qt
-from PySide6.QtGui import QCloseEvent, QMouseEvent
+from PySide6.QtGui import QCloseEvent, QContextMenuEvent, QMouseEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialog
 
-from his_ocr.modes import InputSource, RecognitionMode
+from his_ocr.modes import InputSource, PostRecognitionAction, RecognitionMode
 from his_ocr.report.types import ReportWarning
 from his_ocr.ui.main_window import (
     EXPANDED_WINDOW_SIZE,
@@ -139,7 +139,10 @@ def test_window_is_frameless_topmost_and_defaults_to_an_ocr_tab(qtbot) -> None:
 
     assert window.windowFlags() & Qt.WindowType.FramelessWindowHint
     assert window.windowFlags() & Qt.WindowType.WindowStaysOnTopHint
+    assert window.windowFlags() & Qt.WindowType.Tool
     assert window.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+    assert window.testAttribute(Qt.WidgetAttribute.WA_QuitOnClose)
+    assert window.testAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow)
     assert window.is_collapsed
     assert window.dock_edge is Qt.Edge.RightEdge
     assert window._collapsed_page.isVisible()
@@ -148,6 +151,8 @@ def test_window_is_frameless_topmost_and_defaults_to_an_ocr_tab(qtbot) -> None:
     assert window._tab_title.text() == "OCR"
     assert "HIS" not in window._tab_title.text()
     assert window._tab_chevron.text() == "‹"
+    assert "右键退出" in window._collapsed_page.toolTip()
+    assert window._close_button.toolTip() == "收起"
 
 
 def test_window_defaults_and_source_selection(qtbot) -> None:
@@ -185,6 +190,21 @@ def test_mode_buttons_emit_selected_mode(qtbot) -> None:
     assert window._mode_buttons[RecognitionMode.MEDICAL_RECORD].isChecked()
 
 
+def test_post_recognition_action_defaults_to_show_and_toggles(qtbot) -> None:
+    window = MainWindow(auto_hide=False)
+    qtbot.addWidget(window)
+
+    assert window.post_recognition_action is PostRecognitionAction.SHOW_WINDOW
+    assert window._post_action_buttons[PostRecognitionAction.SHOW_WINDOW].isChecked()
+
+    window._post_action_buttons[PostRecognitionAction.AUTO_COPY].click()
+
+    assert window.post_recognition_action is PostRecognitionAction.AUTO_COPY
+    assert window._post_action_buttons[PostRecognitionAction.AUTO_COPY].isChecked()
+    window.set_busy(True)
+    assert not window._post_action_buttons[PostRecognitionAction.AUTO_COPY].isEnabled()
+
+
 def test_controls_follow_engine_busy_and_result_state(qtbot) -> None:
     window = MainWindow(auto_hide=False)
     qtbot.addWidget(window)
@@ -207,6 +227,9 @@ def test_controls_follow_engine_busy_and_result_state(qtbot) -> None:
     assert not window._action_button.isEnabled()
     assert not window._screenshot_source_button.isEnabled()
     assert not window._mode_buttons[RecognitionMode.GENERAL].isEnabled()
+    assert not window._post_action_buttons[
+        PostRecognitionAction.SHOW_WINDOW
+    ].isEnabled()
     assert window._editor.isReadOnly()
     assert window._copy_button.isEnabled()
 
@@ -231,6 +254,57 @@ def test_warning_button_and_clipboard_enablement(qtbot) -> None:
 
     window.set_warnings(())
     assert window._warning_button.isHidden()
+
+
+def test_header_close_collapses_without_closing_the_program(qtbot) -> None:
+    window = MainWindow(auto_hide=False)
+    qtbot.addWidget(window)
+    close_calls: list[bool] = []
+    window.set_close_handler(lambda: close_calls.append(True) or False)
+    window.set_engine_ready(True)
+    window.set_result("原始结果")
+    window._editor.setPlainText("保持编辑内容")
+
+    window._close_button.click()
+
+    assert window.is_collapsed
+    assert close_calls == []
+    window.expand()
+    assert window.result_text() == "保持编辑内容"
+
+
+def test_tab_context_menu_action_requests_exit(qtbot) -> None:
+    window = MainWindow(auto_hide=False)
+    qtbot.addWidget(window)
+    close_calls: list[bool] = []
+    window.set_close_handler(lambda: close_calls.append(True) or False)
+    menu = window._build_tab_menu()
+
+    actions = menu.actions()
+    assert [action.text() for action in actions] == ["退出"]
+    actions[0].trigger()
+
+    assert close_calls == [True]
+
+
+def test_tab_right_click_requests_context_menu(qtbot, monkeypatch) -> None:
+    seen: list[QPoint] = []
+    monkeypatch.setattr(
+        MainWindow,
+        "_show_tab_context_menu",
+        lambda _window, position: seen.append(position),
+    )
+    window = MainWindow()
+    qtbot.addWidget(window)
+    event = QContextMenuEvent(
+        QContextMenuEvent.Reason.Mouse,
+        QPoint(3, 4),
+        QPoint(50, 60),
+    )
+
+    QApplication.sendEvent(window._collapsed_page, event)
+
+    assert seen == [QPoint(50, 60)]
 
 
 def test_close_handler_can_cancel_or_accept_close(qtbot) -> None:
@@ -288,6 +362,26 @@ def test_mouse_away_after_click_collapses_to_the_edge(qtbot) -> None:
     qtbot.waitUntil(lambda: window.is_collapsed, timeout=2_000)
 
     assert window.size() == VERTICAL_TAB_SIZE
+
+
+def test_result_presentation_holds_until_pointer_enters(qtbot) -> None:
+    window = MainWindow()
+    qtbot.addWidget(window)
+    cursor = QPoint(0, 0)
+    window.set_cursor_position_provider(lambda: cursor)
+    window.show()
+    window.collapse()
+    assert window.is_collapsed
+
+    window.present_result()
+    assert not window.is_collapsed
+    qtbot.wait(700)
+    assert not window.is_collapsed
+
+    cursor = window.geometry().center()
+    qtbot.wait(200)
+    cursor = QPoint(0, 0)
+    qtbot.waitUntil(lambda: window.is_collapsed, timeout=2_000)
 
 
 def test_dragging_tab_snaps_to_nearest_edge_and_click_expands(qtbot) -> None:

@@ -7,9 +7,12 @@ import pytest
 from his_ocr.modes import (
     DEFAULT_INPUT_SOURCE,
     DEFAULT_MODE,
+    DEFAULT_POST_RECOGNITION_ACTION,
     INPUT_SOURCE_DISPLAY_NAMES,
     MODE_DISPLAY_NAMES,
+    POST_RECOGNITION_ACTION_DISPLAY_NAMES,
     InputSource,
+    PostRecognitionAction,
     RecognitionMode,
 )
 from his_ocr.report import ReportTextBuilder, load_report_config
@@ -24,6 +27,7 @@ def builder(project_root: Path) -> ReportTextBuilder:
 def test_defaults_use_screenshot_and_general_mode() -> None:
     assert DEFAULT_MODE is RecognitionMode.GENERAL
     assert DEFAULT_INPUT_SOURCE is InputSource.SCREENSHOT
+    assert DEFAULT_POST_RECOGNITION_ACTION is PostRecognitionAction.SHOW_WINDOW
 
 
 def test_display_labels_match_product_language() -> None:
@@ -36,6 +40,10 @@ def test_display_labels_match_product_language() -> None:
     assert INPUT_SOURCE_DISPLAY_NAMES == {
         InputSource.SCREENSHOT: "截图识别",
         InputSource.FILE_UPLOAD: "文件上传",
+    }
+    assert POST_RECOGNITION_ACTION_DISPLAY_NAMES == {
+        PostRecognitionAction.SHOW_WINDOW: "显示窗口",
+        PostRecognitionAction.AUTO_COPY: "自动复制到剪贴板",
     }
 
 

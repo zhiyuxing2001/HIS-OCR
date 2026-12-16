@@ -32,6 +32,6 @@ Changes must preserve these project constraints:
 - no unverified runtime assets
 - no application-level crash reporting that contains report content
 - no background or automatic screen capture; capture starts only from an explicit user action
-- no persisted screenshots, OCR results, or history in the desktop preview; clipboard writes happen only from the explicit copy action
+- no persisted screenshots, OCR results, or history in the desktop preview; clipboard writes happen only from the explicit copy button or the user-selected automatic-copy completion action
 
 Report any change that conflicts with these requirements before merging it.

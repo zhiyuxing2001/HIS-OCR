@@ -9,7 +9,13 @@ import numpy as np
 from PySide6.QtCore import QObject
 from PySide6.QtWidgets import QApplication
 
-from ..modes import DEFAULT_INPUT_SOURCE, DEFAULT_MODE, InputSource, RecognitionMode
+from ..modes import (
+    DEFAULT_INPUT_SOURCE,
+    DEFAULT_MODE,
+    InputSource,
+    PostRecognitionAction,
+    RecognitionMode,
+)
 from ..ocr.types import OcrPage
 from ..report.builder import ReportTextBuilder
 from ..report.types import ReportWarning
@@ -143,7 +149,7 @@ class AppController(QObject):
             and self._is_current_text_modified()
             and not self._prompts.confirm_replace(
                 self._window,
-                "当前文本已修改，关闭窗口将丢失修改。是否继续？",
+                "当前文本已修改，退出程序将丢失修改。是否继续？",
             )
         ):
             return False
@@ -396,9 +402,12 @@ class AppController(QObject):
             self._start_pending_job(pending)
             return
 
+        applied = False
         if success.request_id == self._latest_request_id:
-            self._apply_success(success)
+            applied = self._apply_success(success)
         self._finish_ocr_busy()
+        if applied:
+            self._deliver_result()
 
     def _on_request_failed(self, request_id: object, message: str) -> None:
         if self._closed:
@@ -418,12 +427,12 @@ class AppController(QObject):
         if request_id == self._latest_request_id:
             self._show_system_error(message)
 
-    def _apply_success(self, success: OcrSuccess) -> None:
+    def _apply_success(self, success: OcrSuccess) -> bool:
         try:
             result = self._builder.build(success.page, self._mode)
         except Exception as exc:  # noqa: BLE001 - formatting must not crash the window
             self._show_system_error(f"生成识别结果失败：{exc}")
-            return
+            return False
 
         self._current = _CurrentResult(
             page=success.page,
@@ -442,6 +451,31 @@ class AppController(QObject):
         self._window.clear_message()
         self._replacement_confirmed = False
         self._update_status()
+        return True
+
+    def _deliver_result(self) -> None:
+        if self._closed:
+            return
+        if self._window.post_recognition_action is PostRecognitionAction.AUTO_COPY:
+            self._auto_copy_result()
+        else:
+            self._window.present_result()
+
+    def _auto_copy_result(self) -> None:
+        text = self._window.result_text()
+        if not text:
+            return
+        try:
+            self._clipboard.set_text(text)
+        except Exception as exc:  # noqa: BLE001 - clipboard failures vary
+            self._show_system_error(f"自动复制失败：{exc}")
+            self._window.present_result()
+            return
+        self._window.show_message(
+            "已自动复制文本。",
+            tone="info",
+            timeout_ms=2000,
+        )
 
     @staticmethod
     def _source_label(source: InputSource, path: Path | None) -> str:
