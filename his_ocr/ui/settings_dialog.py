@@ -117,13 +117,16 @@ class SettingsDialog(QDialog):
         action_layout.setContentsMargins(12, 14, 12, 12)
         action_layout.setSpacing(10)
         self._show_window_checkbox = QCheckBox("显示窗口", action_group)
-        self._show_window_checkbox.setToolTip("识别成功后展开并显示结果窗口")
+        self._show_window_checkbox.setToolTip(
+            "识别成功后展开窗口；取消后识别完成时会收起窗口"
+        )
         self._auto_copy_checkbox = QCheckBox("自动复制到剪贴板", action_group)
         self._auto_copy_checkbox.setToolTip("识别成功后自动复制纯文本结果")
         action_layout.addWidget(self._show_window_checkbox)
         action_layout.addWidget(self._auto_copy_checkbox)
         action_hint = QLabel(
-            "两项可同时勾选；都不勾选时只保留识别结果，不自动显示或复制。",
+            "两项可同时勾选；取消“显示窗口”后，识别完成时会收起窗口。\n"
+            "两项都不勾选时只保留识别结果。",
             action_group,
         )
         action_hint.setObjectName("settingsHint")

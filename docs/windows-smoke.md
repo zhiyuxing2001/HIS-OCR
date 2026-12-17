@@ -123,10 +123,12 @@ uv run python -B -m his_ocr
 - [ ] The setting window opens without adding a Windows taskbar button.
 - [ ] `显示窗口` is checked and `自动复制到剪贴板` is unchecked by default when no settings file exists.
 - [ ] With `显示窗口`, completing OCR while the dock is collapsed expands the panel and keeps it visible until the pointer enters it or it is collapsed.
+- [ ] With `显示窗口` unchecked and the panel open when OCR starts, a successful OCR collapses the panel to its floating tab.
 - [ ] With the `自动复制到剪贴板` checkbox enabled, completing OCR through the global shortcut copies the result to the clipboard.
 - [ ] With only `自动复制到剪贴板` enabled, a collapsed dock stays collapsed after OCR; pasted text contains no warnings.
 - [ ] With both checkboxes enabled, OCR both copies the result and expands the panel.
-- [ ] With both checkboxes disabled, OCR updates only the in-memory result; the dock stays as-is and the clipboard is unchanged.
+- [ ] With both checkboxes disabled, OCR updates only the in-memory result; the dock returns to its floating tab and the clipboard is unchanged.
+- [ ] If automatic copy fails while `显示窗口` is unchecked, the panel opens and shows the copy error.
 - [ ] Switching recognition modes does not copy text automatically.
 - [ ] The `复制文本` button still works in all combinations of the two completion checkboxes.
 - [ ] Changing either completion checkbox in `设置`, saving, and restarting preserves both checkbox states.

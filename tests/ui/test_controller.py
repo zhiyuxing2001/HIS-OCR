@@ -365,6 +365,70 @@ def test_show_and_auto_copy_can_both_be_enabled(ready_env) -> None:
     assert not ready_env.window.is_collapsed
 
 
+def test_unchecked_show_window_collapses_an_open_panel(ready_env) -> None:
+    ready_env.window.apply_settings(
+        AppSettings(
+            show_window_after_recognition=False,
+            auto_copy_after_recognition=True,
+        )
+    )
+    assert not ready_env.window.is_collapsed
+
+    _deliver_initial_screenshot(ready_env, simple_page("只复制不显示"))
+
+    assert ready_env.clipboard.texts == ["只复制不显示"]
+    assert ready_env.window.is_collapsed
+
+
+def test_unchecked_show_window_collapses_an_open_panel_without_copy(ready_env) -> None:
+    ready_env.window.apply_settings(
+        AppSettings(
+            show_window_after_recognition=False,
+            auto_copy_after_recognition=False,
+        )
+    )
+    assert not ready_env.window.is_collapsed
+
+    _deliver_initial_screenshot(ready_env, simple_page("只保留结果"))
+
+    assert ready_env.clipboard.texts == []
+    assert ready_env.window.is_collapsed
+
+
+def test_auto_copy_failure_is_shown_even_when_show_window_is_unchecked(
+    ready_env,
+    monkeypatch,
+) -> None:
+    ready_env.window.apply_settings(
+        AppSettings(
+            show_window_after_recognition=False,
+            auto_copy_after_recognition=True,
+        )
+    )
+    ready_env.window.collapse()
+
+    def fail_copy(text: str) -> None:
+        del text
+        raise RuntimeError("clipboard busy")
+
+    monkeypatch.setattr(ready_env.clipboard, "set_text", fail_copy)
+    ready_env.hotkey.emit_triggered()
+    ready_env.screenshot.succeeded.emit(sample_image())
+    job = ready_env.service.jobs[-1]
+
+    ready_env.service.emit_result(
+        make_success(
+            job.request_id,
+            source=job.source,
+            page=simple_page("复制失败"),
+            image=sample_image(),
+        )
+    )
+
+    assert not ready_env.window.is_collapsed
+    assert "自动复制失败" in ready_env.window._message_label.text()
+
+
 def test_no_completion_action_keeps_the_dock_collapsed(ready_env) -> None:
     ready_env.window.apply_settings(
         AppSettings(

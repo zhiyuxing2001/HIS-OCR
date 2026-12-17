@@ -461,26 +461,30 @@ class AppController(QObject):
             return
         if self._window.completion_sound:
             _beep()
+        completed_without_error = True
         if self._window.auto_copy_after_recognition:
-            self._auto_copy_result()
+            completed_without_error = self._auto_copy_result()
         if self._window.show_window_after_recognition:
             self._window.present_result()
+        elif completed_without_error:
+            self._window.collapse()
 
-    def _auto_copy_result(self) -> None:
+    def _auto_copy_result(self) -> bool:
         text = self._window.result_text()
         if not text:
-            return
+            return True
         try:
             self._clipboard.set_text(text)
         except Exception as exc:  # noqa: BLE001 - clipboard failures vary
             self._show_system_error(f"自动复制失败：{exc}")
             self._window.present_result()
-            return
+            return False
         self._window.show_message(
             "已自动复制文本。",
             tone="info",
             timeout_ms=2000,
         )
+        return True
 
     @staticmethod
     def _source_label(source: InputSource, path: Path | None) -> str:
