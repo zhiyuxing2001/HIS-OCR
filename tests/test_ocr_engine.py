@@ -12,8 +12,11 @@ from his_ocr.paths import AppPaths
 from his_ocr.report import ReportTextBuilder, load_report_config
 from tests.support.synthetic import (
     exam_report_image,
+    exam_report_inline_image,
+    lab_report_grouped_image,
     lab_report_image,
     medical_record_image,
+    medical_record_inline_image,
 )
 
 
@@ -47,6 +50,20 @@ def test_engine_pipeline_produces_requested_lab_lines(
     assert result.warnings == ()
 
 
+def test_engine_pipeline_with_table_image_uses_the_grid_path(
+    engine: OcrEngine,
+    project_root: Path,
+) -> None:
+    builder = ReportTextBuilder(load_report_config(project_root / "config"))
+    image = lab_report_image()
+    page = engine.recognize(image)
+
+    result = builder.build(page, RecognitionMode.LAB_REPORT, image=image)
+
+    assert result.text == ("WBC 12*10^8/L↑\nRBC 4.5*10^12/L\nPLT 210*10^9/L")
+    assert result.warnings == ()
+
+
 def test_exam_and_record_modes_work_through_ocr(
     engine: OcrEngine,
     project_root: Path,
@@ -65,6 +82,48 @@ def test_exam_and_record_modes_work_through_ocr(
     assert "\n\n现病史\n" in record_result.text
     assert "\n\n初步诊断\n" in record_result.text
     assert not record_result.warnings
+
+
+def test_m3_synthetic_examples_keep_headings_and_group_labels(
+    engine: OcrEngine,
+    project_root: Path,
+) -> None:
+    builder = ReportTextBuilder(load_report_config(project_root / "config"))
+
+    exam_image = exam_report_inline_image()
+    exam_result = builder.build(
+        engine.recognize(exam_image),
+        RecognitionMode.EXAM_REPORT,
+        image=exam_image,
+    )
+    assert exam_result.text == (
+        "检查报告\n\n检查所见：\n双肺纹理增多。\n\n"
+        "诊断意见：\n双肺纹理增多，请结合临床。"
+    )
+    assert not exam_result.warnings
+
+    record_image = medical_record_inline_image()
+    record_result = builder.build(
+        engine.recognize(record_image),
+        RecognitionMode.MEDICAL_RECORD,
+        image=record_image,
+    )
+    assert record_result.text == (
+        "门诊病历\n\n主诉：\n咳嗽三天。\n\n现病史：\n"
+        "患者三天前受凉后出现咳嗽。\n\n初步诊断：\n急性上呼吸道感染。"
+    )
+    assert not record_result.warnings
+
+    lab_image = lab_report_grouped_image()
+    lab_result = builder.build(
+        engine.recognize(lab_image),
+        RecognitionMode.LAB_REPORT,
+        image=lab_image,
+    )
+    assert lab_result.text == (
+        "血常规\nWBC 12*10^8/L↑\nRBC 4.5*10^12/L\n肝功能\nALT 32U/L"
+    )
+    assert not lab_result.warnings
 
 
 def test_engine_requires_bundled_assets_without_fallback(tmp_path: Path) -> None:

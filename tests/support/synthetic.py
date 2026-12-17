@@ -85,6 +85,26 @@ def exam_report_image() -> np.ndarray:
     return pil_to_bgr(image)
 
 
+def exam_report_inline_image() -> np.ndarray:
+    """An examination report whose headings share a line with their content."""
+    image = Image.new("RGB", (1000, 420), "white")
+    draw = ImageDraw.Draw(image)
+    draw.text((30, 20), "检查报告", font=_font(30), fill="black")
+    draw.text(
+        (30, 100),
+        "检查所见：双肺纹理增多。",
+        font=_font(28),
+        fill="black",
+    )
+    draw.text(
+        (30, 180),
+        "诊断意见：双肺纹理增多，请结合临床。",
+        font=_font(28),
+        fill="black",
+    )
+    return pil_to_bgr(image)
+
+
 def medical_record_image() -> np.ndarray:
     """A synthetic outpatient record with recognizable section headings."""
     image = Image.new("RGB", (1000, 620), "white")
@@ -102,6 +122,56 @@ def medical_record_image() -> np.ndarray:
     )
     draw.text((30, 350), "初步诊断", font=_font(30), fill="black")
     draw.text((30, 405), "急性上呼吸道感染。", font=_font(26), fill="black")
+    return pil_to_bgr(image)
+
+
+def medical_record_inline_image() -> np.ndarray:
+    """An outpatient record with inline colon-separated headings."""
+    image = Image.new("RGB", (1000, 430), "white")
+    draw = ImageDraw.Draw(image)
+    draw.text((30, 20), "门诊病历", font=_font(30), fill="black")
+    draw.text((30, 100), "主诉：咳嗽三天。", font=_font(28), fill="black")
+    draw.text(
+        (30, 170),
+        "现病史：患者三天前受凉后出现咳嗽。",
+        font=_font(28),
+        fill="black",
+    )
+    draw.text(
+        (30, 240),
+        "初步诊断：急性上呼吸道感染。",
+        font=_font(28),
+        fill="black",
+    )
+    return pil_to_bgr(image)
+
+
+def lab_report_grouped_image() -> np.ndarray:
+    """A laboratory report with printed group headings and compact rows."""
+    image = Image.new("RGB", (1000, 560), "white")
+    draw = ImageDraw.Draw(image)
+    draw.text((30, 20), "检验报告单", font=_font(30), fill="black")
+    headers = ["项目", "结果", "单位", "参考区间", "提示"]
+    xs = [30, 300, 500, 690, 870]
+    for x, text in zip(xs, headers, strict=True):
+        draw.text((x, 100), text, font=_font(26), fill="black")
+    draw.text((30, 160), "血常规", font=_font(28), fill="black")
+    rows = [
+        (210, "WBC", "12", "*10^8/L", "4.0-10.0", "↑"),
+        (270, "RBC", "4.5", "*10^12/L", "3.5-5.5", ""),
+    ]
+    for y, name, value, unit, reference, flag in rows:
+        for x, text in zip(xs, (name, value, unit, reference, flag), strict=True):
+            if text:
+                draw.text((x, y), text, font=_font(26), fill="black")
+    draw.text((30, 350), "肝功能", font=_font(28), fill="black")
+    for x, text in zip(
+        xs,
+        ("ALT", "32", "U/L", "9-50", ""),
+        strict=True,
+    ):
+        if text:
+            draw.text((x, 410), text, font=_font(26), fill="black")
     return pil_to_bgr(image)
 
 

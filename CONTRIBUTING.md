@@ -25,7 +25,7 @@ uv run python -m pytest
 uv run python -m his_ocr --self-check
 ```
 
-Windows-specific behavior must be validated on Windows 10 x64 before release; macOS preview is not a substitute. Use [`docs/windows-smoke.md`](docs/windows-smoke.md) for the M2 desktop smoke test; a passing `windows-latest` CI job is not a substitute for that gate.
+Windows-specific behavior must be validated on Windows 10 x64 before release; macOS preview is not a substitute. Use [`docs/windows-smoke.md`](docs/windows-smoke.md) for the M2/M3 desktop smoke test; a passing `windows-latest` CI job is not a substitute for that gate.
 
 On Windows, the portable test package can be built locally with:
 
@@ -51,7 +51,8 @@ The result is `dist/HIS-OCR/`. The CI `Windows x64 test package` job builds the 
 - Do not add native file dialogs, Shell icon providers, QStandardPaths, QDesktopServices, QProcess, or subprocess calls to application code. Use the custom local picker in `his_ocr/ui/file_picker.py`.
 - Native OS calls and `ctypes` imports must stay under `his_ocr/ui/native/`. Do not call Win32, Carbon, CoreGraphics, or other platform APIs from UI logic, the OCR core, or the report builders.
 - Clipboard use is output-only: do not read clipboard images or add clipboard-image recognition.
-- UI tests must run with `QT_QPA_PLATFORM=offscreen`, use synthetic images and fake services, and avoid real screen capture or real global-hotkey registration. Changes to screenshot capture, DPI mapping, the file picker, the global shortcut, the dock's click/drag/edge snapping/collapse behavior, the right-click exit/settings menus, taskbar visibility, theme/rounding, settings persistence, or post-recognition delivery also need manual validation on a real desktop; Windows CI alone is not sufficient.
+- UI tests must run with `QT_QPA_PLATFORM=offscreen`, use synthetic images and fake services, and avoid real screen capture or real global-hotkey registration. Changes to screenshot capture, DPI mapping, the file picker, the global shortcut, the dock's click/drag/edge snapping/collapse behavior, the right-click exit/settings menus, taskbar visibility, theme/rounding, settings persistence, report layout/table parsing, or post-recognition delivery also need manual validation on a real desktop; Windows CI alone is not sufficient.
+- Use the privacy-safe protocol in [`docs/m3-evaluation.md`](docs/m3-evaluation.md) when evaluating approved de-identified hospital samples; keep source images, expected outputs, and identifiers out of the repository and CI.
 
 ## Branching and pull requests
 

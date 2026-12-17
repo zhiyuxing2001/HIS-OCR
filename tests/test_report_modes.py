@@ -50,7 +50,7 @@ def test_general_mode_sorts_into_visual_rows(builder: ReportTextBuilder) -> None
 
     result = builder.build(page, RecognitionMode.GENERAL)
 
-    assert result.text == "left\nright\nbottom"
+    assert result.text == "left right\nbottom"
     assert result.warnings == ()
 
 
@@ -84,7 +84,7 @@ def test_exam_mode_accepts_a_colon_after_heading(
 
     result = builder.build(page, RecognitionMode.EXAM_REPORT)
 
-    assert result.text == "检查所见：双肺纹理增多。"
+    assert result.text == "检查所见：\n双肺纹理增多。"
     assert result.warnings == ()
 
 
@@ -131,3 +131,22 @@ def test_empty_ocr_has_a_warning(builder: ReportTextBuilder) -> None:
 
     assert result.text == ""
     assert [warning.code for warning in result.warnings] == ["empty_ocr"]
+
+
+def test_low_confidence_lines_produce_one_aggregated_warning(
+    builder: ReportTextBuilder,
+) -> None:
+    page = make_page(
+        [
+            make_line("低置信度", 20, 20, confidence=0.4),
+            make_line("边界置信度", 20, 80, confidence=0.75),
+            make_line("另一行", 20, 140, confidence=0.6),
+        ]
+    )
+
+    result = builder.build(page, RecognitionMode.GENERAL)
+
+    assert result.text == "低置信度\n边界置信度\n另一行"
+    assert [warning.code for warning in result.warnings] == ["low_confidence"]
+    assert "2 行" in result.warnings[0].message
+    assert "0.40" in result.warnings[0].message

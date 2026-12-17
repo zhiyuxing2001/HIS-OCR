@@ -253,7 +253,7 @@ class AppController(QObject):
             return
 
         try:
-            result = self._builder.build(current.page, mode)
+            result = self._builder.build(current.page, mode, image=current.image)
         except Exception as exc:  # noqa: BLE001 - formatting must not crash the window
             self._window.set_mode(self._mode)
             self._show_system_error(f"切换识别模式失败：{exc}")
@@ -432,7 +432,11 @@ class AppController(QObject):
 
     def _apply_success(self, success: OcrSuccess) -> bool:
         try:
-            result = self._builder.build(success.page, self._mode)
+            result = self._builder.build(
+                success.page,
+                self._mode,
+                image=success.image,
+            )
         except Exception as exc:  # noqa: BLE001 - formatting must not crash the window
             self._show_system_error(f"生成识别结果失败：{exc}")
             return False
@@ -461,6 +465,14 @@ class AppController(QObject):
             return
         if self._window.completion_sound:
             _beep()
+        if self._should_pause_auto_copy():
+            self._window.show_message(
+                "识别结果存在提示，已暂停自动复制，请核对。",
+                tone="info",
+                timeout_ms=4000,
+            )
+            self._window.present_result()
+            return
         completed_without_error = True
         if self._window.auto_copy_after_recognition:
             completed_without_error = self._auto_copy_result()
@@ -468,6 +480,14 @@ class AppController(QObject):
             self._window.present_result()
         elif completed_without_error:
             self._window.collapse()
+
+    def _should_pause_auto_copy(self) -> bool:
+        return bool(
+            self._window.auto_copy_after_recognition
+            and self._window.pause_auto_copy_on_warnings
+            and self._current is not None
+            and self._current.warnings
+        )
 
     def _auto_copy_result(self) -> bool:
         text = self._window.result_text()

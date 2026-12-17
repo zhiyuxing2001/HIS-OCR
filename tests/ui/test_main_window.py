@@ -216,6 +216,7 @@ def test_window_uses_supplied_settings(qtbot) -> None:
         rounded_corners=False,
         auto_collapse=False,
         completion_sound=True,
+        pause_auto_copy_on_warnings=False,
     )
     window = MainWindow(auto_hide=False, settings=settings)
     qtbot.addWidget(window)
@@ -223,6 +224,7 @@ def test_window_uses_supplied_settings(qtbot) -> None:
     assert not window.show_window_after_recognition
     assert window.auto_copy_after_recognition
     assert window.completion_sound
+    assert not window.pause_auto_copy_on_warnings
     assert "background-color: #FBF7EC" in window.styleSheet()
     assert "border-radius: 0px" in window.styleSheet()
 

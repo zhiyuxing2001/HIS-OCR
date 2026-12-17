@@ -443,6 +443,10 @@ class MainWindow(QWidget):
         return self._settings.completion_sound
 
     @property
+    def pause_auto_copy_on_warnings(self) -> bool:
+        return self._settings.pause_auto_copy_on_warnings
+
+    @property
     def _auto_collapse_enabled(self) -> bool:
         return self._auto_hide and self._settings.auto_collapse
 

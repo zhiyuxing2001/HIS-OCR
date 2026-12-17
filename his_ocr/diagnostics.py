@@ -118,14 +118,15 @@ def _report_config_check(paths: AppPaths) -> Check:
 
     lab_labels = sum(
         len(getattr(config.lab_columns, role))
-        for role in ("item", "result", "unit", "flag", "reference")
+        for role in ("item", "result", "unit", "flag", "reference", "ignore")
     )
     return Check(
         "报告配置",
         True,
         f"检查报告标题 {len(config.exam_headings)} 个，"
         f"病历标题 {len(config.medical_record_headings)} 个，"
-        f"检验列名 {lab_labels} 个",
+        f"检验列名 {lab_labels} 个，"
+        f"检验分组标题 {len(config.lab_group_headings)} 个",
     )
 
 

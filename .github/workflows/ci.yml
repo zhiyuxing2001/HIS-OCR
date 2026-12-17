@@ -95,6 +95,17 @@ jobs:
           $proc = Start-Process -FilePath $exe -ArgumentList @("--ocr-file", "samples\lab_report.png", "--mode", "lab_report") -WorkingDirectory $package -Wait -PassThru
           if ($proc.ExitCode -ne 0) { throw "Frozen OCR smoke test failed with exit code $($proc.ExitCode)" }
 
+      - name: Smoke-test packaged M3 OCR paths
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $package = (Resolve-Path "dist\HIS-OCR").Path
+          $exe = Join-Path $package "HIS-OCR.exe"
+          $proc = Start-Process -FilePath $exe -ArgumentList @("--ocr-file", "samples\lab_report_grouped.png", "--mode", "lab_report") -WorkingDirectory $package -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw "Frozen grouped-lab OCR smoke test failed with exit code $($proc.ExitCode)" }
+          $proc = Start-Process -FilePath $exe -ArgumentList @("--ocr-file", "samples\exam_report_inline.png", "--mode", "exam_report") -WorkingDirectory $package -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw "Frozen inline-exam OCR smoke test failed with exit code $($proc.ExitCode)" }
+
       - name: Smoke-test packaged GUI startup
         shell: pwsh
         run: |

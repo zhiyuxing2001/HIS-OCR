@@ -42,6 +42,7 @@ class AppSettings:
     rounded_corners: bool = True
     auto_collapse: bool = True
     completion_sound: bool = False
+    pause_auto_copy_on_warnings: bool = True
 
 
 class SettingsError(RuntimeError):
@@ -111,6 +112,13 @@ class SettingsStore:
                 get("completion_sound", str(defaults.completion_sound).lower()),
                 defaults.completion_sound,
             ),
+            pause_auto_copy_on_warnings=_parse_bool(
+                get(
+                    "pause_auto_copy_on_warnings",
+                    str(defaults.pause_auto_copy_on_warnings).lower(),
+                ),
+                defaults.pause_auto_copy_on_warnings,
+            ),
         )
 
     def save(self, settings: AppSettings) -> None:
@@ -122,6 +130,8 @@ class SettingsStore:
             f"rounded_corners = {str(settings.rounded_corners).lower()}\n"
             f"auto_collapse = {str(settings.auto_collapse).lower()}\n"
             f"completion_sound = {str(settings.completion_sound).lower()}\n"
+            "pause_auto_copy_on_warnings = "
+            f"{str(settings.pause_auto_copy_on_warnings).lower()}\n"
         )
         temp_path = self.path.with_name(f".{self.path.name}.tmp")
         try:

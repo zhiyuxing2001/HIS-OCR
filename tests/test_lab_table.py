@@ -59,7 +59,7 @@ def test_lab_mode_formats_indicator_lines(builder: ReportTextBuilder) -> None:
     assert "4.0-10.0" not in result.text
 
 
-def test_group_heading_without_result_is_skipped(builder: ReportTextBuilder) -> None:
+def test_group_heading_without_result_is_preserved(builder: ReportTextBuilder) -> None:
     lines = [
         *_header_lines(),
         make_line("血常规", 20, 160, width=100),
@@ -68,7 +68,20 @@ def test_group_heading_without_result_is_skipped(builder: ReportTextBuilder) -> 
 
     result = builder.build(make_page(lines), RecognitionMode.LAB_REPORT)
 
-    assert result.text == "WBC 12*10^8/L↑"
+    assert result.text == "血常规\nWBC 12*10^8/L↑"
+    assert result.warnings == ()
+
+
+def test_centered_group_heading_is_preserved(builder: ReportTextBuilder) -> None:
+    lines = [
+        *_header_lines(),
+        make_line("血常规", 300, 160, width=100),
+        *_row_lines(1, "WBC", "12", "*10^8/L", "4.0-10.0", "↑"),
+    ]
+
+    result = builder.build(make_page(lines), RecognitionMode.LAB_REPORT)
+
+    assert result.text == "血常规\nWBC 12*10^8/L↑"
     assert result.warnings == ()
 
 
@@ -124,3 +137,93 @@ def test_duplicate_column_roles_trigger_safe_fallback(
         "lab_no_table",
     ]
     assert "项目" in result.text
+
+
+def test_split_header_fragments_are_reassembled(
+    builder: ReportTextBuilder,
+) -> None:
+    lines = [
+        make_line("项", 20, HEADER_TOP, width=30, height=HEADER_HEIGHT),
+        make_line("目", 52, HEADER_TOP, width=30, height=HEADER_HEIGHT),
+        make_line("结", 300, HEADER_TOP, width=30, height=HEADER_HEIGHT),
+        make_line("果", 332, HEADER_TOP, width=30, height=HEADER_HEIGHT),
+        make_line("单位", 500, HEADER_TOP, width=60, height=HEADER_HEIGHT),
+        make_line("参", 690, HEADER_TOP, width=30, height=HEADER_HEIGHT),
+        make_line("考", 722, HEADER_TOP, width=30, height=HEADER_HEIGHT),
+        make_line("区", 754, HEADER_TOP, width=30, height=HEADER_HEIGHT),
+        make_line("间", 786, HEADER_TOP, width=30, height=HEADER_HEIGHT),
+        make_line("提示", 870, HEADER_TOP, width=60, height=HEADER_HEIGHT),
+        *_row_lines(0, "WBC", "12", "*10^8/L", "4.0-10.0", "↑"),
+    ]
+
+    result = builder.build(make_page(lines), RecognitionMode.LAB_REPORT)
+
+    assert result.text == "WBC 12*10^8/L↑"
+    assert result.warnings == ()
+
+
+def test_configured_ignored_column_does_not_force_raw_fallback(
+    builder: ReportTextBuilder,
+) -> None:
+    lines = [
+        *_header_lines(),
+        make_line("序号", 930, HEADER_TOP, width=50, height=HEADER_HEIGHT),
+        *_row_lines(0, "WBC", "12", "*10^8/L", "4.0-10.0", "↑"),
+        make_line("1", 940, 160, width=20),
+    ]
+
+    result = builder.build(make_page(lines), RecognitionMode.LAB_REPORT)
+
+    assert result.text == "WBC 12*10^8/L↑"
+    assert result.warnings == ()
+
+
+def test_unrecognized_item_only_row_is_preserved_with_warning(
+    builder: ReportTextBuilder,
+) -> None:
+    lines = [
+        *_header_lines(),
+        make_line("未知项目", 20, 160, width=120),
+        make_line("另一个未知项目", 20, 220, width=140),
+    ]
+
+    result = builder.build(make_page(lines), RecognitionMode.LAB_REPORT)
+
+    assert result.text == "未知项目\n另一个未知项目"
+    assert [warning.code for warning in result.warnings] == ["lab_unparsed_row"]
+    assert "第 1、2 行" in result.warnings[0].message
+
+
+def test_wrapped_item_name_is_merged_with_the_following_result_row(
+    builder: ReportTextBuilder,
+) -> None:
+    lines = [
+        *_header_lines(),
+        make_line("白细胞", 20, 160, width=80),
+        make_line("12", 300, 190, width=60),
+        make_line("*10^8/L", 500, 190, width=120),
+        make_line("4.0-10.0", 690, 190, width=120),
+        make_line("↑", 870, 190, width=30),
+    ]
+
+    result = builder.build(make_page(lines), RecognitionMode.LAB_REPORT)
+
+    assert result.text == "白细胞 12*10^8/L↑"
+    assert result.warnings == ()
+
+
+def test_unknown_extra_column_preserves_raw_row_with_one_warning(
+    builder: ReportTextBuilder,
+) -> None:
+    lines = [
+        *_header_lines(),
+        make_line("方法", 930, HEADER_TOP, width=50, height=HEADER_HEIGHT),
+        *_row_lines(0, "WBC", "12", "*10^8/L", "4.0-10.0", "↑"),
+        make_line("免疫法", 930, 160, width=60),
+    ]
+
+    result = builder.build(make_page(lines), RecognitionMode.LAB_REPORT)
+
+    assert result.text.startswith("WBC 12")
+    assert "免疫法" in result.text
+    assert [warning.code for warning in result.warnings] == ["lab_unknown_column"]

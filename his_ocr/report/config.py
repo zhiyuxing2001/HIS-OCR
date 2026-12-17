@@ -24,6 +24,7 @@ class LabColumnProfile:
     unit: tuple[str, ...]
     flag: tuple[str, ...]
     reference: tuple[str, ...]
+    ignore: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -31,6 +32,8 @@ class ReportConfig:
     exam_headings: tuple[str, ...]
     medical_record_headings: tuple[str, ...]
     lab_columns: LabColumnProfile
+    lab_group_headings: tuple[str, ...] = ()
+    low_confidence_threshold: float = 0.75
 
 
 def _parse_list(value: str, label: str) -> tuple[str, ...]:
@@ -44,6 +47,27 @@ def _parse_list(value: str, label: str) -> tuple[str, ...]:
     if not items:
         raise ReportConfigError(f"{label} 不能为空")
     return tuple(items)
+
+
+def _parse_optional_list(value: str) -> tuple[str, ...]:
+    items: list[str] = []
+    seen: set[str] = set()
+    for raw in value.replace("\n", ",").split(","):
+        item = raw.strip()
+        if item and item not in seen:
+            items.append(item)
+            seen.add(item)
+    return tuple(items)
+
+
+def _parse_confidence_threshold(value: str) -> float:
+    try:
+        threshold = float(value)
+    except ValueError as exc:
+        raise ReportConfigError("quality.low_confidence_threshold 必须是数字") from exc
+    if not 0.0 <= threshold <= 1.0:
+        raise ReportConfigError("quality.low_confidence_threshold 必须在 0 到 1 之间")
+    return threshold
 
 
 def load_report_config(config_dir: Path) -> ReportConfig:
@@ -77,6 +101,19 @@ def load_report_config(config_dir: Path) -> ReportConfig:
             reference=_parse_list(
                 parser.get("lab_columns", "reference"), "lab_columns.reference"
             ),
+            ignore=_parse_optional_list(
+                parser.get("lab_columns", "ignore", fallback="")
+            ),
+        )
+        lab_group_headings = _parse_optional_list(
+            parser.get("lab_groups", "headings", fallback="")
+        )
+        low_confidence_threshold = _parse_confidence_threshold(
+            parser.get(
+                "quality",
+                "low_confidence_threshold",
+                fallback="0.75",
+            )
         )
     except configparser.Error as exc:
         raise ReportConfigError(f"报告配置文件缺少必要字段: {exc}") from exc
@@ -85,4 +122,6 @@ def load_report_config(config_dir: Path) -> ReportConfig:
         exam_headings=exam_headings,
         medical_record_headings=medical_record_headings,
         lab_columns=lab_columns,
+        lab_group_headings=lab_group_headings,
+        low_confidence_threshold=low_confidence_threshold,
     )

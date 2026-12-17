@@ -1,6 +1,6 @@
 # Windows 10 Manual Smoke Checklist
 
-This checklist covers the M2 desktop preview. It must be run on a real Windows 10 x64 desktop; the GitHub Actions `windows-latest` job and its offscreen Qt tests are automated regression coverage, not Windows 10 acceptance.
+This checklist covers the M2 desktop preview and the M3 output-quality changes. It must be run on a real Windows 10 x64 desktop; the GitHub Actions `windows-latest` job and its offscreen Qt tests are automated regression coverage, not Windows 10 acceptance.
 
 Use synthetic report images only. Do not use real patient data, identifiers, or production screenshots.
 
@@ -81,6 +81,7 @@ uv run python -B -m his_ocr
 - [ ] The picker lists local fixed/removable drives and local folders only. Mapped network drives and UNC paths are not available.
 - [ ] Directories with symlinks/junctions to remote locations are not traversed.
 - [ ] Selecting `smoke-lab.png` (source build) or `samples\lab_report.png` (packaged build) starts recognition automatically.
+- [ ] The packaged `samples\` folder includes `exam_report_inline.png`, `lab_report_grouped.png`, and `medical_record_inline.png` for the M3 layout checks.
 - [ ] The result identifies the source file name and the configured recognition mode.
 - [ ] Selecting an unsupported or corrupt file shows an error and does not crash.
 - [ ] No PDF, multiple-file, or batch selection is possible.
@@ -116,10 +117,19 @@ uv run python -B -m his_ocr
 - [ ] Clicking `×` while text is edited returns to the tab without discarding the edits or showing a discard confirmation.
 - [ ] With edited text, selecting `退出` from the floating-tab context menu shows a confirmation; Cancel keeps the application and edited text.
 
+### M3 report quality
+
+- [ ] Upload `samples\exam_report_inline.png` with `检查报告识别`; headings printed inline with a colon are split into a heading line and content line (for example `检查所见：` followed by its content) without losing text.
+- [ ] Upload `samples\medical_record_inline.png` with `病历识别`; the inline record headings are split the same way and the sections remain ordered.
+- [ ] Upload `samples\lab_report_grouped.png` with `检验报告识别`; printed group headings such as `血常规` and `肝功能` are retained, and data rows remain compact.
+- [ ] The ruled `samples\lab_report.png` still produces its compact `WBC`, `RBC`, and `PLT` lines. Unknown or incomplete rows, if introduced in a test image, remain raw and set the warning indicator.
+- [ ] General recognition of a row with several printed cells joins them into one visual text row instead of placing each detected box on a separate line.
+- [ ] Low-confidence or explanatory warnings appear only in the warning panel and never inside the copied text. If no low-confidence or fallback warning can be produced with the available synthetic images, record that limitation instead of marking it passed.
+
 ### Recognition completion and settings
 
 - [ ] Right-click the floating tab, choose `设置`, and verify the settings window opens.
-- [ ] The settings window includes independent `显示窗口` and `自动复制到剪贴板` checkboxes, page color, interface corners, automatic collapse, and completion sound controls, plus `恢复默认`, `取消`, and `保存`.
+- [ ] The settings window includes independent `显示窗口` and `自动复制到剪贴板` checkboxes, the `识别质量` group, page color, interface corners, automatic collapse, and completion sound controls, plus `恢复默认`, `取消`, and `保存`.
 - [ ] The setting window opens without adding a Windows taskbar button.
 - [ ] `显示窗口` is checked and `自动复制到剪贴板` is unchecked by default when no settings file exists.
 - [ ] With `显示窗口`, completing OCR while the dock is collapsed expands the panel and keeps it visible until the pointer enters it or it is collapsed.
@@ -129,9 +139,12 @@ uv run python -B -m his_ocr
 - [ ] With both checkboxes enabled, OCR both copies the result and expands the panel.
 - [ ] With both checkboxes disabled, OCR updates only the in-memory result; the dock returns to its floating tab and the clipboard is unchanged.
 - [ ] If automatic copy fails while `显示窗口` is unchecked, the panel opens and shows the copy error.
+- [ ] `有识别提示时暂停自动复制` is checked by default. With only `自动复制到剪贴板` enabled, use a sample and mode combination that produces a warning (for example an imaging-report sample in `检验报告识别`); the panel opens and the clipboard is not changed.
+- [ ] With `有识别提示时暂停自动复制` disabled and the same warning-producing run, the fallback text is copied and the panel follows the `显示窗口` setting.
 - [ ] Switching recognition modes does not copy text automatically.
 - [ ] The `复制文本` button still works in all combinations of the two completion checkboxes.
 - [ ] Changing either completion checkbox in `设置`, saving, and restarting preserves both checkbox states.
+- [ ] Changing `有识别提示时暂停自动复制`, saving, and restarting preserves its state.
 - [ ] The page color and interface corner-rounding choices apply after saving and persist after a restart.
 - [ ] Disabling automatic collapse keeps the expanded panel open after the pointer moves away until `×` is clicked.
 - [ ] Enabling the completion sound produces an audible system sound after successful recognition; disabling it stays silent.
@@ -160,9 +173,10 @@ uv run python -B -m his_ocr
 
 ## Known preview limitations
 
-- User preferences (the two recognition-completion checkboxes, page color, interface corners, automatic collapse, and completion sound) are stored in `data/settings.ini`. Source, mode, recent files, and the dock edge and position are not persisted; the dock resets to the right edge at launch. The expanded panel cannot be dragged or resized; reposition it by dragging the collapsed tab.
+- User preferences (the two recognition-completion checkboxes, warning-aware automatic copy, page color, interface corners, automatic collapse, and completion sound) are stored in `data/settings.ini`. Source, mode, recent files, and the dock edge and position are not persisted; the dock resets to the right edge at launch. The expanded panel cannot be dragged or resized; reposition it by dragging the collapsed tab.
 - One display is captured per screenshot; cross-screen selection is not supported.
 - Files and screenshots are limited to the documented image formats and pixel limits.
 - No PDF, batch, history, tray mode, or installer exists in this version.
 - The CI-built Windows test package is unsigned and is not a substitute for final Windows 10 acceptance.
 - Final package signing, installer decisions, and final Windows 10 acceptance are M4 work.
+- Real de-identified hospital sample evaluation remains pending until approved samples are available; see [`docs/m3-evaluation.md`](m3-evaluation.md).

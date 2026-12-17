@@ -21,6 +21,7 @@ def test_settings_store_round_trip(tmp_path: Path) -> None:
         rounded_corners=False,
         auto_collapse=False,
         completion_sound=True,
+        pause_auto_copy_on_warnings=False,
     )
 
     store.save(settings)
@@ -38,7 +39,8 @@ def test_settings_store_falls_back_for_invalid_values(tmp_path: Path) -> None:
         "page_theme = neon\n"
         "rounded_corners = maybe\n"
         "auto_collapse = false\n"
-        "completion_sound = true\n",
+        "completion_sound = true\n"
+        "pause_auto_copy_on_warnings = maybe\n",
         encoding="utf-8",
     )
 
@@ -50,3 +52,4 @@ def test_settings_store_falls_back_for_invalid_values(tmp_path: Path) -> None:
     assert settings.rounded_corners is True
     assert settings.auto_collapse is False
     assert settings.completion_sound is True
+    assert settings.pause_auto_copy_on_warnings is True

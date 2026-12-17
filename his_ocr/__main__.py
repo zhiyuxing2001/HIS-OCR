@@ -90,7 +90,7 @@ def _recognize_image_file(path: Path, mode: RecognitionMode) -> int:
         config = load_report_config(paths.config_dir)
         engine = OcrEngine.from_assets(paths)
         page = engine.recognize(image)
-        result = ReportTextBuilder(config).build(page, mode)
+        result = ReportTextBuilder(config).build(page, mode, image=image)
     except (ImageFileError, OcrEngineError, ReportConfigError) as exc:
         print(f"错误: {exc}", file=sys.stderr)
         return 1

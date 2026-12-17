@@ -7,6 +7,7 @@ from PySide6.QtWidgets import QApplication, QDialog
 from his_ocr.modes import InputSource, RecognitionMode
 from his_ocr.report.generic import format_generic
 from his_ocr.settings import AppSettings
+from tests.support.lines import make_line, make_page
 from tests.support.ui_fakes import make_success
 from tests.support.ui_pages import lab_page, sample_image, simple_page
 
@@ -427,6 +428,60 @@ def test_auto_copy_failure_is_shown_even_when_show_window_is_unchecked(
 
     assert not ready_env.window.is_collapsed
     assert "自动复制失败" in ready_env.window._message_label.text()
+
+
+def test_warning_guard_pauses_auto_copy_and_shows_the_panel(ready_env) -> None:
+    ready_env.window.apply_settings(
+        AppSettings(
+            show_window_after_recognition=False,
+            auto_copy_after_recognition=True,
+        )
+    )
+    ready_env.window.collapse()
+    ready_env.hotkey.emit_triggered()
+    ready_env.screenshot.succeeded.emit(sample_image())
+    job = ready_env.service.jobs[-1]
+    page = make_page([make_line("低置信度结果", 20, 20, confidence=0.4)])
+
+    ready_env.service.emit_result(
+        make_success(
+            job.request_id,
+            source=job.source,
+            page=page,
+            image=sample_image(),
+        )
+    )
+
+    assert ready_env.clipboard.texts == []
+    assert not ready_env.window.is_collapsed
+    assert "暂停自动复制" in ready_env.window._message_label.text()
+
+
+def test_warning_guard_can_be_disabled_for_automatic_copy(ready_env) -> None:
+    ready_env.window.apply_settings(
+        AppSettings(
+            show_window_after_recognition=False,
+            auto_copy_after_recognition=True,
+            pause_auto_copy_on_warnings=False,
+        )
+    )
+    ready_env.window.collapse()
+    ready_env.hotkey.emit_triggered()
+    ready_env.screenshot.succeeded.emit(sample_image())
+    job = ready_env.service.jobs[-1]
+    page = make_page([make_line("低置信度结果", 20, 20, confidence=0.4)])
+
+    ready_env.service.emit_result(
+        make_success(
+            job.request_id,
+            source=job.source,
+            page=page,
+            image=sample_image(),
+        )
+    )
+
+    assert ready_env.clipboard.texts == ["低置信度结果"]
+    assert ready_env.window.is_collapsed
 
 
 def test_no_completion_action_keeps_the_dock_collapsed(ready_env) -> None:

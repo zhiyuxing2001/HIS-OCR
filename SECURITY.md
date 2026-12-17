@@ -20,6 +20,7 @@ This project is intended to process hospital report content. Never place real pa
 - logs, stack traces, or diagnostic output
 
 Use synthetic or explicitly approved de-identified data for development and testing.
+Approved evaluation samples must remain outside the repository and follow the protocol in [`docs/m3-evaluation.md`](docs/m3-evaluation.md).
 
 ## Security requirements for changes
 

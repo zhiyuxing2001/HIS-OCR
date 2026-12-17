@@ -134,6 +134,27 @@ class SettingsDialog(QDialog):
         action_layout.addWidget(action_hint)
         layout.addWidget(action_group)
 
+        quality_group = QGroupBox("识别质量", self)
+        quality_layout = QVBoxLayout(quality_group)
+        quality_layout.setContentsMargins(12, 14, 12, 12)
+        quality_layout.setSpacing(10)
+        self._pause_auto_copy_checkbox = QCheckBox(
+            "有识别提示时暂停自动复制",
+            quality_group,
+        )
+        self._pause_auto_copy_checkbox.setToolTip(
+            "暂停自动复制并展开窗口显示提示，避免不确定结果被静默复制"
+        )
+        quality_layout.addWidget(self._pause_auto_copy_checkbox)
+        quality_hint = QLabel(
+            "暂停时会展开窗口显示识别提示，不写入剪贴板。",
+            quality_group,
+        )
+        quality_hint.setObjectName("settingsHint")
+        quality_hint.setWordWrap(True)
+        quality_layout.addWidget(quality_hint)
+        layout.addWidget(quality_group)
+
         appearance_group = QGroupBox("外观", self)
         appearance_layout = QVBoxLayout(appearance_group)
         appearance_layout.setContentsMargins(12, 14, 12, 12)
@@ -227,6 +248,7 @@ class SettingsDialog(QDialog):
         self._rounded_corners_checkbox.setChecked(settings.rounded_corners)
         self._auto_collapse_checkbox.setChecked(settings.auto_collapse)
         self._completion_sound_checkbox.setChecked(settings.completion_sound)
+        self._pause_auto_copy_checkbox.setChecked(settings.pause_auto_copy_on_warnings)
 
     def _restore_defaults(self) -> None:
         self._load(AppSettings())
@@ -247,4 +269,5 @@ class SettingsDialog(QDialog):
             rounded_corners=self._rounded_corners_checkbox.isChecked(),
             auto_collapse=self._auto_collapse_checkbox.isChecked(),
             completion_sound=self._completion_sound_checkbox.isChecked(),
+            pause_auto_copy_on_warnings=self._pause_auto_copy_checkbox.isChecked(),
         )
