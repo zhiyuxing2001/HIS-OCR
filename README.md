@@ -15,22 +15,23 @@ Offline OCR assistant for hospital HIS laboratory reports, imaging reports, and 
   - **Medical record** (`medical_record`): all text, with blank lines before existing printed section headings when they are recognized.
 - A compact edge-docked floating panel with a white background and blue border:
   - a collapsed tab labeled only `OCR` that can be dragged to any edge of the primary display and expands on click;
-  - simple toggle buttons for source and mode selection, plus a primary action button;
-  - a post-recognition choice between showing the result window and automatically copying to the clipboard;
+  - four prominent recognition-mode buttons first, with screenshot/upload tabs and the recognition button together beneath them;
+  - a settings dialog for recognition completion, page color, corner rounding, automatic collapse, and completion sound;
   - screenshot recognition as the default source on every launch;
   - screenshot recognition and local file upload as the two selectable sources;
   - mode switch without recapturing or re-running OCR;
   - an editable plain-text result area, copy-to-clipboard, and a separate warning panel;
-  - a header `×` that returns to the floating tab, plus a right-click tab menu with `退出`;
+  - a header `×` that returns to the floating tab, plus a right-click tab menu with `设置` and `退出`;
   - no Windows taskbar button for the floating panel or screenshot overlay;
   - a confirmation before discarding edited text.
+- Local user preferences in `data/settings.ini`; screenshots, recognized results, and history remain memory-only.
 - A global screenshot shortcut, `Ctrl+Alt+Shift+O` (`Ctrl+Option+Shift+O` on macOS). It switches the source to screenshot recognition and is registered after the OCR engine is ready.
 - A local-only, non-native image picker. It does not use the Windows common file dialog, Shell icons, or network locations.
 - A local image-file loader for PNG, JPEG, BMP, TIFF, and WebP files, currently limited to 50 MiB and 40 million pixels per file with explicit errors above those limits.
 - A development-only `--ocr-file` command-line preview for checking the headless pipeline.
 - A read-only report profile (`config/report_profiles.ini`) for section headings and laboratory column labels.
 
-The desktop preview is intentionally memory-only: screenshots, images, results, and the current-result cache are never written to disk. Result text is lost when the application closes unless it has been copied.
+The desktop preview keeps screenshots, images, results, and the current-result cache in memory; they are never written to disk. User preferences are stored separately in `data/settings.ini`. Result text is lost when the application closes unless it has been copied.
 
 ## Requirements
 
@@ -53,7 +54,7 @@ Launch the desktop preview:
 uv run python -m his_ocr
 ```
 
-The dock starts as a small `OCR` tab at the right edge of the primary display and stays on top. Click the tab to expand it. Drag the collapsed tab within the primary display to reposition it; on release it snaps to the nearest edge (left, right, top, or bottom). It starts in screenshot mode and general recognition mode. Source, mode, recent files, and the dock edge and position are not persisted between launches.
+The dock starts as a small `OCR` tab at the right edge of the primary display and stays on top. Click the tab to expand it. Drag the collapsed tab within the primary display to reposition it; on release it snaps to the nearest edge (left, right, top, or bottom). It starts in screenshot mode and general recognition mode. User preferences are loaded from `data/settings.ini`; source, mode, recent files, and the dock edge and position are not persisted between launches.
 
 On macOS, screenshot capture requires Screen Recording permission. If the permission is not granted, the application reports the issue instead of opening the selection overlay.
 
@@ -86,17 +87,18 @@ The UI tests use `pytest-qt` in an offscreen Qt platform; the repository test co
 
 ## Desktop preview behavior
 
-- **Dock behavior:** the window is a tool window without a taskbar button and starts collapsed as an `OCR` tab at the right edge of the primary display. Hovering the tab does not expand it; clicking the tab opens the panel from the selected edge at the tab's position. Dragging the collapsed tab within the primary display moves it, and releasing it snaps the tab to the nearest edge. Moving the mouse away collapses the panel after a short delay. It stays expanded while the result editor has keyboard focus and while a modal dialog or popup is open. The expanded header `×` collapses back to the tab without clearing the result or edits. Right-click the collapsed tab and choose `退出` to terminate the application; the expanded panel is not draggable or resizable, so repositioning is done by dragging the collapsed tab.
-- **Sources:** selecting a source changes the next action; it does not clear the current result. In screenshot mode the action button starts region capture. In file mode the action button opens the local-only image picker, and selecting a file starts recognition.
+- **Dock behavior:** the window is a tool window without a taskbar button and starts collapsed as an `OCR` tab at the right edge of the primary display. Hovering the tab does not expand it; clicking the tab opens the panel from the selected edge at the tab's position. Dragging the collapsed tab within the primary display moves it, and releasing it snaps the tab to the nearest edge. Moving the mouse away collapses the panel after a short delay. It stays expanded while the result editor has keyboard focus and while a modal dialog or popup is open. The expanded header `×` collapses back to the tab without clearing the result or edits. Right-click the collapsed tab to choose `设置` or `退出`; the expanded panel is not draggable or resizable, so repositioning is done by dragging the collapsed tab.
+- **Sources:** the `截图` and `上传` tabs sit beside the primary `开始识别` button and select what the next recognition uses; switching tabs does not clear the current result. With `截图`, the button starts region capture. With `上传`, it opens the local-only image picker, and selecting a file starts recognition.
 - **Screenshot capture:** one display is captured per request. A full-screen frozen overlay displays the screen and accepts a drag-selected rectangle. Escape or a right click cancels. The application hides its own window before capturing and restores it afterwards.
 - **Mode switching:** when an OCR result is cached, changing the recognition mode rebuilds only the plain text and warning list. No new screenshot, file read, or OCR call is made. If the text has been edited, the switch requires confirmation.
-- **Recognition completion:** choose `显示窗口` or `自动复制到剪贴板`. With `显示窗口`, a successful OCR expands the panel even if it was collapsed and keeps it open until the pointer enters the window or the panel is collapsed. With `自动复制到剪贴板`, the latest recognized text is written to the clipboard; a collapsed dock stays collapsed. The choice affects new OCR results only, not mode switches, and resets to `显示窗口` on each launch.
+- **Settings:** right-click the collapsed `OCR` tab and choose `设置`. The dialog controls two independent recognition-completion checkboxes (`显示窗口` and `自动复制到剪贴板`), page color, interface corner rounding, automatic collapse on mouse leave, and an optional completion sound. Changes apply when saved and persist in `data/settings.ini`.
+- **Recognition completion:** with `显示窗口` enabled, a successful OCR expands the panel even if it was collapsed and keeps it open until the pointer enters the window or the panel is collapsed. With `自动复制到剪贴板` enabled, the latest recognized text is written to the clipboard; a collapsed dock stays collapsed unless window display is also enabled. Both options can be on; when neither is on, only the in-memory result is updated. These options affect new OCR results only, not mode switches.
 - **Editing protection:** edited text is confirmed before a new recognition or mode switch can replace it. A failed new request keeps the existing displayed result. Exiting the application with edited text also requires confirmation.
 - **Global shortcut:** pressing the shortcut switches to screenshot mode and starts a region capture. It remains available while an OCR request is running; only the newest selected input is applied. It is ignored while an engine load is in progress, a screenshot overlay is open, or a modal dialog is active. If the operating system refuses the global registration, the application reports the failure and falls back to an in-app shortcut.
 - **Output:** the result is plain text. Warnings and errors are shown outside the text and are not included by copy actions. There is no JSON schema, report export, or history.
-- **Clipboard:** the clipboard is written by the explicit copy button or by the optional automatic-copy completion action. The application does not read clipboard images.
+- **Clipboard:** the clipboard is written by the explicit copy button or by the optional automatic-copy setting. The application does not read clipboard images.
 
-The current preview does not persist settings, the dock edge or position, the recognition-completion choice, recent files, or OCR results. It has no tray icon, taskbar button, or background operation. It supports single-screen screenshot selection and one local image file per recognition request.
+The current preview stores user preferences in `data/settings.ini`; it does not persist the dock edge or position, recent files, screenshots, OCR results, or history. It has no tray icon, taskbar button, or background operation. It supports single-screen screenshot selection and one local image file per recognition request.
 
 ## Recognition modes
 

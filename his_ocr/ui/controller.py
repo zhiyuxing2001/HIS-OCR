@@ -13,7 +13,6 @@ from ..modes import (
     DEFAULT_INPUT_SOURCE,
     DEFAULT_MODE,
     InputSource,
-    PostRecognitionAction,
     RecognitionMode,
 )
 from ..ocr.types import OcrPage
@@ -27,6 +26,10 @@ from .prompts import Prompts
 from .screenshot import ScreenshotService
 from .types import OcrJob, OcrSuccess
 from .worker import OcrService
+
+
+def _beep() -> None:
+    QApplication.beep()
 
 
 @dataclass(frozen=True, slots=True)
@@ -456,9 +459,11 @@ class AppController(QObject):
     def _deliver_result(self) -> None:
         if self._closed:
             return
-        if self._window.post_recognition_action is PostRecognitionAction.AUTO_COPY:
+        if self._window.completion_sound:
+            _beep()
+        if self._window.auto_copy_after_recognition:
             self._auto_copy_result()
-        else:
+        if self._window.show_window_after_recognition:
             self._window.present_result()
 
     def _auto_copy_result(self) -> None:

@@ -57,25 +57,26 @@ uv run python -B -m his_ocr
 - [ ] No application button appears in the Windows taskbar; only the floating OCR tab is visible.
 - [ ] The collapsed tab shows only `OCR`, with no `HIS` text.
 - [ ] The collapsed tab and expanded panel have a white background and a blue border.
+- [ ] Four recognition-mode buttons appear first in the expanded panel, with the `截图`/`上传` tabs and the `开始识别` button grouped beneath them.
 - [ ] Hovering the collapsed tab does not expand it; clicking the tab expands the panel.
 - [ ] Moving the mouse away collapses the panel after a short delay.
 - [ ] Dragging the collapsed tab within the primary display moves it, and releasing snaps it to the nearest edge.
 - [ ] The tab can be positioned at different places along an edge, and the expanded panel opens at that position.
 - [ ] Repositioning works for the left, right, top, and bottom edges; the tab changes between vertical and horizontal orientation with its chevron pointing toward the open direction.
 - [ ] The panel stays expanded while the result editor has keyboard focus, even when the mouse moves away.
-- [ ] The panel uses buttons for source and recognition-mode selection instead of radio buttons or a combo box.
+- [ ] The panel uses mode buttons and screenshot/upload tabs instead of radio buttons or a combo box.
 - [ ] Dragging the collapsed tab does not open the panel; only a click does.
 - [ ] The expanded panel is not draggable or resizable.
 - [ ] The `×` header control collapses back to the floating tab and preserves the result/edit text; it does not exit the application.
-- [ ] Right-clicking the floating tab shows a context menu containing `退出`; selecting it exits the application and leaves no process behind.
+- [ ] Right-clicking the floating tab shows a context menu containing `设置` and `退出`; selecting `退出` exits the application and leaves no process behind.
 - [ ] The taskbar has no application button before, during, or immediately after this expanded-window test.
-- [ ] The default source is `截图识别` and the default mode is `通用识别` (visible after the panel expands).
+- [ ] The default source is `截图` and the default mode is `通用识别` (visible after the panel expands).
 - [ ] The engine status moves from loading to ready; the action button becomes enabled.
 - [ ] The global-shortcut hint is shown and the engine reports no startup error.
 
 ### File upload
 
-- [ ] Selecting the `文件上传` button changes the action button to `选择图片` and does not clear the current result.
+- [ ] Selecting the `上传` tab switches the source, keeps the action button labeled `开始识别`, and does not clear the current result.
 - [ ] The custom image picker opens; it is not the Windows common file dialog.
 - [ ] The picker lists local fixed/removable drives and local folders only. Mapped network drives and UNC paths are not available.
 - [ ] Directories with symlinks/junctions to remote locations are not traversed.
@@ -86,7 +87,7 @@ uv run python -B -m his_ocr
 
 ### Screenshot recognition
 
-- [ ] Display `smoke-lab.png` (source build) or `samples\lab_report.png` (packaged build) in another window and select `截图识别`, then use the action button.
+- [ ] Display `smoke-lab.png` (source build) or `samples\lab_report.png` (packaged build) in another window and select `截图`, then use the `开始识别` button.
 - [ ] The main window hides, a frozen-screen selection overlay appears, and the window restores after selection or cancellation.
 - [ ] Dragging selects a region; `Esc` and right click cancel.
 - [ ] The OCR result appears only for the selected region.
@@ -97,11 +98,11 @@ uv run python -B -m his_ocr
 ### Global shortcut and source behavior
 
 - [ ] With the panel collapsed, focus another application, press `Ctrl+Alt+Shift+O`, and verify that the flat overlay appears.
-- [ ] After capture or cancellation, click the collapsed tab and verify that the source selector is now `截图识别`.
-- [ ] The shortcut still starts screenshot mode when the source was previously `文件上传`.
+- [ ] After capture or cancellation, click the collapsed tab and verify that the source tab is now `截图`.
+- [ ] The shortcut still starts screenshot mode when the source was previously `上传`.
 - [ ] The shortcut is ignored while the image picker or a confirmation dialog is open.
 - [ ] The shortcut works while the application window is not focused.
-- [ ] If registration fails because another application owns the combination, a warning is shown and the in-window screenshot button still works.
+- [ ] If registration fails because another application owns the combination, a warning is shown and the in-window `截图` tab with `开始识别` still works.
 - [ ] A modal file picker, warning dialog, or confirmation prompt prevents the panel from collapsing behind it.
 
 ### Mode switching, editing, and copy
@@ -115,15 +116,25 @@ uv run python -B -m his_ocr
 - [ ] Clicking `×` while text is edited returns to the tab without discarding the edits or showing a discard confirmation.
 - [ ] With edited text, selecting `退出` from the floating-tab context menu shows a confirmation; Cancel keeps the application and edited text.
 
-### Recognition completion action
+### Recognition completion and settings
 
-- [ ] The panel shows an `识别后` option with `显示窗口` and `自动复制到剪贴板`; `显示窗口` is selected at launch.
+- [ ] Right-click the floating tab, choose `设置`, and verify the settings window opens.
+- [ ] The settings window includes independent `显示窗口` and `自动复制到剪贴板` checkboxes, page color, interface corners, automatic collapse, and completion sound controls, plus `恢复默认`, `取消`, and `保存`.
+- [ ] The setting window opens without adding a Windows taskbar button.
+- [ ] `显示窗口` is checked and `自动复制到剪贴板` is unchecked by default when no settings file exists.
 - [ ] With `显示窗口`, completing OCR while the dock is collapsed expands the panel and keeps it visible until the pointer enters it or it is collapsed.
-- [ ] With `自动复制到剪贴板`, completing OCR through the global shortcut copies the result to the clipboard.
-- [ ] With `自动复制到剪贴板`, a collapsed dock stays collapsed after OCR; pasted text contains no warnings.
+- [ ] With the `自动复制到剪贴板` checkbox enabled, completing OCR through the global shortcut copies the result to the clipboard.
+- [ ] With only `自动复制到剪贴板` enabled, a collapsed dock stays collapsed after OCR; pasted text contains no warnings.
+- [ ] With both checkboxes enabled, OCR both copies the result and expands the panel.
+- [ ] With both checkboxes disabled, OCR updates only the in-memory result; the dock stays as-is and the clipboard is unchanged.
 - [ ] Switching recognition modes does not copy text automatically.
-- [ ] The `复制文本` button still works in both completion modes.
-- [ ] The completion choice resets to `显示窗口` after a restart.
+- [ ] The `复制文本` button still works in all combinations of the two completion checkboxes.
+- [ ] Changing either completion checkbox in `设置`, saving, and restarting preserves both checkbox states.
+- [ ] The page color and interface corner-rounding choices apply after saving and persist after a restart.
+- [ ] Disabling automatic collapse keeps the expanded panel open after the pointer moves away until `×` is clicked.
+- [ ] Enabling the completion sound produces an audible system sound after successful recognition; disabling it stays silent.
+- [ ] `恢复默认` restores the default values in the settings window before saving.
+- [ ] The settings file is written to `data/settings.ini` and contains no OCR text.
 
 ### Local/offline constraints
 
@@ -131,9 +142,9 @@ uv run python -B -m his_ocr
 - [ ] Resource Monitor or Process Monitor shows no network connections or downloads by the application.
 - [ ] The application requests no administrator privileges and starts no installer.
 - [ ] The application code makes no direct registry writes. Record any registry reads/writes attributable to Qt or the Windows platform, together with the operation and stack/process context.
-- [ ] The application code writes no files outside `data/`; Qt/OS cache behavior, if any, is recorded separately.
+- [ ] The application code writes no files outside `data/`; preference writes are limited to `data/settings.ini`, and Qt/OS cache behavior, if any, is recorded separately.
 - [ ] No diagnostics, history, screenshots, or OCR text are written to disk.
-- [ ] The clipboard is written only by `复制文本` or the selected automatic-copy completion action; no clipboard image is read.
+- [ ] The clipboard is written only by `复制文本` or the enabled automatic-copy setting; no clipboard image is read.
 
 ## Result
 
@@ -147,7 +158,7 @@ uv run python -B -m his_ocr
 
 ## Known preview limitations
 
-- Source, mode, recent files, and the dock edge and position are not persisted; the dock resets to the right edge at launch. The expanded panel cannot be dragged or resized; reposition it by dragging the collapsed tab.
+- User preferences (the two recognition-completion checkboxes, page color, interface corners, automatic collapse, and completion sound) are stored in `data/settings.ini`. Source, mode, recent files, and the dock edge and position are not persisted; the dock resets to the right edge at launch. The expanded panel cannot be dragged or resized; reposition it by dragging the collapsed tab.
 - One display is captured per screenshot; cross-screen selection is not supported.
 - Files and screenshots are limited to the documented image formats and pixel limits.
 - No PDF, batch, history, tray mode, or installer exists in this version.

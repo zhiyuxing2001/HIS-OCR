@@ -5,8 +5,9 @@ from PySide6.QtGui import QCloseEvent, QContextMenuEvent, QMouseEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialog
 
-from his_ocr.modes import InputSource, PostRecognitionAction, RecognitionMode
+from his_ocr.modes import InputSource, RecognitionMode
 from his_ocr.report.types import ReportWarning
+from his_ocr.settings import AppSettings, PageTheme, SettingsStore
 from his_ocr.ui.main_window import (
     EXPANDED_WINDOW_SIZE,
     HORIZONTAL_TAB_SIZE,
@@ -163,18 +164,20 @@ def test_window_defaults_and_source_selection(qtbot) -> None:
 
     assert window.source is InputSource.SCREENSHOT
     assert window.mode is RecognitionMode.GENERAL
-    assert window._action_button.text() == "截图识别"
+    assert window._action_button.text() == "开始识别"
+    assert window._screenshot_source_button.text() == "截图"
+    assert window._file_source_button.text() == "上传"
     assert window._screenshot_source_button.isChecked()
 
     window._file_source_button.click()
 
     assert window.source is InputSource.FILE_UPLOAD
-    assert window._action_button.text() == "选择图片"
+    assert window._action_button.text() == "开始识别"
     assert sources == [InputSource.FILE_UPLOAD]
 
     window._screenshot_source_button.click()
     assert sources == [InputSource.FILE_UPLOAD, InputSource.SCREENSHOT]
-    assert window._action_button.text() == "截图识别"
+    assert window._action_button.text() == "开始识别"
 
 
 def test_mode_buttons_emit_selected_mode(qtbot) -> None:
@@ -190,19 +193,68 @@ def test_mode_buttons_emit_selected_mode(qtbot) -> None:
     assert window._mode_buttons[RecognitionMode.MEDICAL_RECORD].isChecked()
 
 
-def test_post_recognition_action_defaults_to_show_and_toggles(qtbot) -> None:
+def test_modes_lead_and_source_tabs_sit_next_to_the_action(qtbot) -> None:
     window = MainWindow(auto_hide=False)
     qtbot.addWidget(window)
+    window.show()
+    qtbot.waitUntil(lambda: window._action_button.geometry().width() > 0)
 
-    assert window.post_recognition_action is PostRecognitionAction.SHOW_WINDOW
-    assert window._post_action_buttons[PostRecognitionAction.SHOW_WINDOW].isChecked()
+    mode_top = window._mode_buttons[RecognitionMode.GENERAL].geometry().top()
+    source_top = window._screenshot_source_button.geometry().top()
+    source_center = window._screenshot_source_button.geometry().center().y()
+    action_center = window._action_button.geometry().center().y()
 
-    window._post_action_buttons[PostRecognitionAction.AUTO_COPY].click()
+    assert mode_top < source_top
+    assert abs(source_center - action_center) <= 1
 
-    assert window.post_recognition_action is PostRecognitionAction.AUTO_COPY
-    assert window._post_action_buttons[PostRecognitionAction.AUTO_COPY].isChecked()
-    window.set_busy(True)
-    assert not window._post_action_buttons[PostRecognitionAction.AUTO_COPY].isEnabled()
+
+def test_window_uses_supplied_settings(qtbot) -> None:
+    settings = AppSettings(
+        show_window_after_recognition=False,
+        auto_copy_after_recognition=True,
+        page_theme=PageTheme.WARM,
+        rounded_corners=False,
+        auto_collapse=False,
+        completion_sound=True,
+    )
+    window = MainWindow(auto_hide=False, settings=settings)
+    qtbot.addWidget(window)
+
+    assert not window.show_window_after_recognition
+    assert window.auto_copy_after_recognition
+    assert window.completion_sound
+    assert "background-color: #FBF7EC" in window.styleSheet()
+    assert "border-radius: 0px" in window.styleSheet()
+
+
+def test_apply_settings_updates_style_and_auto_collapse(qtbot) -> None:
+    window = MainWindow()
+    qtbot.addWidget(window)
+    window.set_cursor_position_provider(lambda: QPoint(0, 0))
+    window.show()
+    window.expand()
+
+    window.apply_settings(
+        AppSettings(
+            page_theme=PageTheme.BLUE,
+            rounded_corners=False,
+            auto_collapse=False,
+        )
+    )
+
+    assert "background-color: #EEF5FF" in window.styleSheet()
+    assert "border-radius: 0px" in window.styleSheet()
+    qtbot.wait(700)
+    assert not window.is_collapsed
+
+    window.apply_settings(
+        AppSettings(
+            page_theme=PageTheme.BLUE,
+            rounded_corners=False,
+            auto_collapse=True,
+        )
+    )
+    qtbot.waitUntil(lambda: window.is_collapsed, timeout=2_000)
 
 
 def test_controls_follow_engine_busy_and_result_state(qtbot) -> None:
@@ -227,9 +279,6 @@ def test_controls_follow_engine_busy_and_result_state(qtbot) -> None:
     assert not window._action_button.isEnabled()
     assert not window._screenshot_source_button.isEnabled()
     assert not window._mode_buttons[RecognitionMode.GENERAL].isEnabled()
-    assert not window._post_action_buttons[
-        PostRecognitionAction.SHOW_WINDOW
-    ].isEnabled()
     assert window._editor.isReadOnly()
     assert window._copy_button.isEnabled()
 
@@ -280,11 +329,67 @@ def test_tab_context_menu_action_requests_exit(qtbot) -> None:
     window.set_close_handler(lambda: close_calls.append(True) or False)
     menu = window._build_tab_menu()
 
-    actions = menu.actions()
-    assert [action.text() for action in actions] == ["退出"]
-    actions[0].trigger()
+    actions = [action for action in menu.actions() if not action.isSeparator()]
+    assert [action.text() for action in actions] == ["设置", "退出"]
+    actions[1].trigger()
 
     assert close_calls == [True]
+
+
+def test_tab_context_menu_settings_action_requests_settings(qtbot, monkeypatch) -> None:
+    calls: list[bool] = []
+    monkeypatch.setattr(
+        MainWindow,
+        "_edit_settings",
+        lambda _window: calls.append(True),
+    )
+    window = MainWindow(auto_hide=False)
+    qtbot.addWidget(window)
+    menu = window._build_tab_menu()
+
+    settings_action = next(
+        action for action in menu.actions() if action.text() == "设置"
+    )
+    settings_action.trigger()
+
+    assert calls == [True]
+
+
+def test_edit_settings_applies_and_persists(qtbot, monkeypatch, tmp_path) -> None:
+    new_settings = AppSettings(
+        show_window_after_recognition=False,
+        auto_copy_after_recognition=True,
+        page_theme=PageTheme.BLUE,
+        rounded_corners=False,
+        auto_collapse=False,
+        completion_sound=True,
+    )
+    store = SettingsStore(tmp_path / "data" / "settings.ini")
+
+    class FakeSettingsDialog:
+        def __init__(self, settings, parent) -> None:
+            del settings, parent
+
+        def exec(self):
+            return QDialog.DialogCode.Accepted
+
+        def settings(self) -> AppSettings:
+            return new_settings
+
+    monkeypatch.setattr(
+        "his_ocr.ui.main_window.SettingsDialog",
+        FakeSettingsDialog,
+    )
+    window = MainWindow(settings_store=store)
+    qtbot.addWidget(window)
+    monkeypatch.setattr(window, "_center_dialog", lambda _dialog: None)
+
+    window._edit_settings()
+
+    assert not window.show_window_after_recognition
+    assert window.auto_copy_after_recognition
+    assert window.completion_sound
+    assert store.load() == new_settings
 
 
 def test_tab_right_click_requests_context_menu(qtbot, monkeypatch) -> None:

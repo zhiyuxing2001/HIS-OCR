@@ -4,8 +4,9 @@ from pathlib import Path
 
 from PySide6.QtWidgets import QApplication, QDialog
 
-from his_ocr.modes import InputSource, PostRecognitionAction, RecognitionMode
+from his_ocr.modes import InputSource, RecognitionMode
 from his_ocr.report.generic import format_generic
+from his_ocr.settings import AppSettings
 from tests.support.ui_fakes import make_success
 from tests.support.ui_pages import lab_page, sample_image, simple_page
 
@@ -203,7 +204,7 @@ def test_file_source_uses_picker_and_file_label(ready_env) -> None:
     ready_env.picker.path = file_path
     ready_env.window._file_source_button.click()
     assert ready_env.controller.source is InputSource.FILE_UPLOAD
-    assert ready_env.window._action_button.text() == "选择图片"
+    assert ready_env.window._action_button.text() == "开始识别"
     ready_env.window._action_button.click()
 
     job = ready_env.service.jobs[-1]
@@ -314,7 +315,12 @@ def test_show_window_action_expands_after_success(ready_env) -> None:
 
 
 def test_auto_copy_action_copies_and_keeps_the_dock_collapsed(ready_env) -> None:
-    ready_env.window._post_action_buttons[PostRecognitionAction.AUTO_COPY].click()
+    ready_env.window.apply_settings(
+        AppSettings(
+            show_window_after_recognition=False,
+            auto_copy_after_recognition=True,
+        )
+    )
     ready_env.window.collapse()
     ready_env.hotkey.emit_triggered()
     ready_env.screenshot.succeeded.emit(sample_image())
@@ -334,14 +340,95 @@ def test_auto_copy_action_copies_and_keeps_the_dock_collapsed(ready_env) -> None
     assert "自动复制" in ready_env.window._message_label.text()
 
 
+def test_show_and_auto_copy_can_both_be_enabled(ready_env) -> None:
+    ready_env.window.apply_settings(
+        AppSettings(
+            show_window_after_recognition=True,
+            auto_copy_after_recognition=True,
+        )
+    )
+    ready_env.window.collapse()
+    ready_env.hotkey.emit_triggered()
+    ready_env.screenshot.succeeded.emit(sample_image())
+    job = ready_env.service.jobs[-1]
+
+    ready_env.service.emit_result(
+        make_success(
+            job.request_id,
+            source=job.source,
+            page=simple_page("同时显示并复制"),
+            image=sample_image(),
+        )
+    )
+
+    assert ready_env.clipboard.texts == ["同时显示并复制"]
+    assert not ready_env.window.is_collapsed
+
+
+def test_no_completion_action_keeps_the_dock_collapsed(ready_env) -> None:
+    ready_env.window.apply_settings(
+        AppSettings(
+            show_window_after_recognition=False,
+            auto_copy_after_recognition=False,
+        )
+    )
+    ready_env.window.collapse()
+    ready_env.hotkey.emit_triggered()
+    ready_env.screenshot.succeeded.emit(sample_image())
+    job = ready_env.service.jobs[-1]
+
+    ready_env.service.emit_result(
+        make_success(
+            job.request_id,
+            source=job.source,
+            page=simple_page("只保留结果"),
+            image=sample_image(),
+        )
+    )
+
+    assert ready_env.clipboard.texts == []
+    assert ready_env.window.is_collapsed
+    assert ready_env.window.result_text() == "只保留结果"
+
+
 def test_mode_switch_does_not_trigger_auto_copy(ready_env) -> None:
     _deliver_initial_screenshot(ready_env, simple_page("初始结果"))
-    ready_env.window._post_action_buttons[PostRecognitionAction.AUTO_COPY].click()
+    ready_env.window.apply_settings(
+        AppSettings(
+            show_window_after_recognition=True,
+            auto_copy_after_recognition=True,
+        )
+    )
     assert ready_env.clipboard.texts == []
 
     _select_mode(ready_env, RecognitionMode.EXAM_REPORT)
 
     assert ready_env.clipboard.texts == []
+
+
+def test_completion_sound_plays_only_when_enabled(ready_env, monkeypatch) -> None:
+    beeps: list[bool] = []
+    monkeypatch.setattr(
+        "his_ocr.ui.controller._beep",
+        lambda: beeps.append(True),
+    )
+    _deliver_initial_screenshot(ready_env, simple_page("第一次结果"))
+    assert beeps == []
+
+    ready_env.window.apply_settings(AppSettings(completion_sound=True))
+    ready_env.window._action_button.click()
+    ready_env.screenshot.succeeded.emit(sample_image())
+    job = ready_env.service.jobs[-1]
+    ready_env.service.emit_result(
+        make_success(
+            job.request_id,
+            source=job.source,
+            page=simple_page("第二次结果"),
+            image=sample_image(),
+        )
+    )
+
+    assert beeps == [True]
 
 
 def test_close_confirmation_protects_edits(ready_env) -> None:

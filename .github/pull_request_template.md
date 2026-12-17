@@ -20,13 +20,14 @@
 - [ ] Application runtime code does not import the upstream `rapidocr` package; vendor modifications are recorded in `licenses/rapidocr/MODIFICATIONS.md`
 - [ ] UI code does not use native file dialogs, Shell providers, QStandardPaths, QDesktopServices, QProcess, subprocess calls, or QSettings
 - [ ] Screenshots, OCR results, and history remain in memory; no hidden disk persistence was added
+- [ ] Any new user preference is confined to `data/settings.ini` and contains no report content
 - [ ] Native OS calls and `ctypes` remain under `his_ocr/ui/native/`
 
 ## UI validation
 
 - [ ] Offscreen `pytest-qt` UI tests cover the changed behavior
 - [ ] No real screen capture or global-hotkey registration is required by automated tests
-- [ ] Manual desktop validation was performed for screenshot capture, DPI behavior, the local picker, the global hotkey, the click/drag/collapse dock, taskbar visibility, or post-recognition delivery when those paths changed
+- [ ] Manual desktop validation was performed for screenshot capture, DPI behavior, the local picker, the global hotkey, the click/drag/collapse dock, taskbar visibility, settings, or post-recognition delivery when those paths changed
 - [ ] Windows 10 smoke checklist in `docs/windows-smoke.md` was run or explicitly marked pending
 
 ## Notes

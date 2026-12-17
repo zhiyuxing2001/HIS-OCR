@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QApplication, QMessageBox
 from ..assets import AssetRepository
 from ..paths import AppPaths
 from ..report import ReportConfigError, ReportTextBuilder, load_report_config
+from ..settings import SettingsStore
 from .clipboard import ClipboardService
 from .controller import AppController
 from .file_picker import FilePickerService
@@ -58,11 +59,15 @@ def run_gui(paths: AppPaths | None = None) -> int:
         return 1
 
     font_warning = apply_bundled_font(app, paths)
+    settings_store = SettingsStore(paths.settings_path)
 
     try:
         policy = create_local_filesystem_policy()
         permission = create_screen_permission_provider()
-        window = MainWindow()
+        window = MainWindow(
+            settings=settings_store.load(),
+            settings_store=settings_store,
+        )
         controller = AppController(
             window,
             ReportTextBuilder(config),

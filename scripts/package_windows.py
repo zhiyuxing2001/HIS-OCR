@@ -126,8 +126,8 @@ def _write_usage(path: Path, version_text: str, commit: str) -> None:
 2. 双击 HIS-OCR.exe。不需要安装、管理员权限或网络连接；程序不显示 Windows 任务栏按钮。
 3. 窗口默认收起在主屏幕右侧的 OCR 标签；单击展开，拖动标签可调整贴边位置和边缘，鼠标移开后自动收起。
 4. 展开后右上角 × 只收起回浮窗；右键 OCR 标签并选择“退出”可退出程序。
-5. 展开后“识别后”可选择“显示窗口”或“自动复制到剪贴板”。该选择只在本次运行有效，重启后恢复“显示窗口”。
-6. 使用“文件上传”选择 samples 目录里的合成图片测试；使用“截图识别”或 Ctrl+Alt+Shift+O 截图。
+5. 右键 OCR 标签选择“设置”，可独立勾选识别后“显示窗口”和“自动复制到剪贴板”，并调整页面颜色、界面圆角、自动收起和完成提示音。设置保存在 data/settings.ini，重启后继续生效。
+6. 使用“上传”选择 samples 目录里的合成图片测试；使用“截图”或 Ctrl+Alt+Shift+O 截图；点击“开始识别”执行识别。
 
 【测试数据】
 samples/ 内只有合成图片，可直接用于测试。
@@ -137,7 +137,7 @@ samples/ 内只有合成图片，可直接用于测试。
 - 这是测试构建，不是最终 Windows 10 发布版本，尚未完成 Windows 10 人工验收。
 - 可执行文件未签名，Windows SmartScreen 可能显示提示。
 - 程序不会出现在 Windows 任务栏；截图选择遮罩也不会创建任务栏按钮。
-- 当前不保存设置、历史或截图；关闭后结果会丢失。
+- 设置保存在 data/settings.ini；不保存历史、截图或识别结果，关闭后结果会丢失。
 - 请保留 HIS-OCR.exe、_internal、assets、models、config、licenses 的相对位置。
 - 目标平台为 Windows 10 x64；构建环境为 GitHub Actions windows-latest。
 

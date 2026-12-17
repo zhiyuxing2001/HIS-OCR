@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
+from string import Template
 
 from PySide6.QtCore import QPoint, QRect, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QCloseEvent, QCursor, QGuiApplication
@@ -15,6 +16,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLayout,
     QMenu,
+    QMessageBox,
     QPlainTextEdit,
     QPushButton,
     QSizePolicy,
@@ -25,15 +27,19 @@ from PySide6.QtWidgets import (
 from ..modes import (
     DEFAULT_INPUT_SOURCE,
     DEFAULT_MODE,
-    DEFAULT_POST_RECOGNITION_ACTION,
     INPUT_SOURCE_DISPLAY_NAMES,
     MODE_DISPLAY_NAMES,
-    POST_RECOGNITION_ACTION_DISPLAY_NAMES,
     InputSource,
-    PostRecognitionAction,
     RecognitionMode,
 )
 from ..report.types import ReportWarning
+from ..settings import (
+    PAGE_THEME_COLORS,
+    AppSettings,
+    SettingsError,
+    SettingsStore,
+)
+from .settings_dialog import SettingsDialog
 
 EXPANDED_WINDOW_SIZE = QSize(380, 560)
 VERTICAL_TAB_SIZE = QSize(44, 128)
@@ -42,11 +48,11 @@ EXPANDED_POINTER_MARGIN = 4
 VISIBILITY_POLL_INTERVAL_MS = 80
 COLLAPSE_DELAY_MS = 500
 
-_STYLE_SHEET = """
+_STYLE_TEMPLATE = Template("""
 QWidget#panel {
-    background-color: #FFFFFF;
+    background-color: $page_color;
     border: 2px solid #2F6FED;
-    border-radius: 16px;
+    border-radius: $window_radius;
 }
 QWidget#collapsedPage, QWidget#expandedPage {
     background-color: transparent;
@@ -74,40 +80,57 @@ QLabel#tabChevron {
 QLabel#currentSourceLabel {
     color: #6B7280;
 }
-QLabel#optionLabel {
-    color: #6B7280;
-}
 QLabel#hotkeyLabel {
     color: #7A869A;
     font-size: 9pt;
 }
-QPushButton#choiceButton {
+QPushButton#modeButton {
     background-color: #FFFFFF;
-    border: 1px solid #C9D8F5;
-    border-radius: 8px;
-    padding: 7px 7px;
+    border: 2px solid #D6E2FA;
+    border-radius: $control_radius;
+    padding: 9px 8px;
     color: #1F2937;
-    min-height: 18px;
+    min-height: 22px;
+    font-weight: 600;
 }
-QPushButton#choiceButton:hover {
+QPushButton#modeButton:hover {
     background-color: #F7FAFF;
     border-color: #7FA7F7;
 }
-QPushButton#choiceButton:checked {
+QPushButton#modeButton:checked {
     background-color: #E8F1FF;
     border-color: #2F6FED;
     color: #1D4ED8;
-    font-weight: 600;
 }
-QPushButton#choiceButton:disabled {
+QPushButton#modeButton:disabled {
     background-color: #F8FAFC;
     border-color: #E5E7EB;
     color: #9CA3AF;
 }
+QPushButton#sourceTab {
+    background-color: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    padding: 6px 10px;
+    color: #6B7280;
+    min-height: 20px;
+}
+QPushButton#sourceTab:hover {
+    color: #1D4ED8;
+}
+QPushButton#sourceTab:checked {
+    color: #1D4ED8;
+    border-bottom: 2px solid #2F6FED;
+    font-weight: 600;
+}
+QPushButton#sourceTab:disabled {
+    color: #9CA3AF;
+    border-bottom-color: #E5E7EB;
+}
 QPushButton#actionButton {
     background-color: #2F6FED;
     border: none;
-    border-radius: 8px;
+    border-radius: $control_radius;
     padding: 9px 12px;
     color: #FFFFFF;
     font-weight: 600;
@@ -125,7 +148,7 @@ QPushButton#actionButton:disabled {
 QPushButton#copyButton {
     background-color: #FFFFFF;
     border: 1px solid #2F6FED;
-    border-radius: 8px;
+    border-radius: $control_radius;
     padding: 6px 12px;
     color: #1D4ED8;
 }
@@ -146,7 +169,7 @@ QPushButton#closeButton {
 QPushButton#closeButton:hover {
     color: #1D4ED8;
     background-color: #EFF5FF;
-    border-radius: 7px;
+    border-radius: $small_radius;
 }
 QPushButton#warningButton {
     background-color: transparent;
@@ -160,7 +183,7 @@ QPushButton#warningButton:hover {
 QPlainTextEdit#resultEditor {
     background-color: #FFFFFF;
     border: 1px solid #D6E2FA;
-    border-radius: 8px;
+    border-radius: $control_radius;
     padding: 6px;
     color: #111827;
     selection-background-color: #BFD4FF;
@@ -170,13 +193,13 @@ QPlainTextEdit#resultEditor:disabled {
     color: #9CA3AF;
     border-color: #E5E7EB;
 }
-"""
+""")
 
-_CONTEXT_MENU_STYLE = """
+_CONTEXT_MENU_TEMPLATE = Template("""
 QMenu {
     background-color: #FFFFFF;
     border: 1px solid #C9D8F5;
-    border-radius: 6px;
+    border-radius: $menu_radius;
     padding: 4px;
 }
 QMenu::item {
@@ -187,7 +210,23 @@ QMenu::item:selected {
     background-color: #E8F1FF;
     color: #1D4ED8;
 }
-"""
+""")
+
+
+def _style_sheet(settings: AppSettings) -> str:
+    radius = settings.rounded_corners
+    return _STYLE_TEMPLATE.substitute(
+        page_color=PAGE_THEME_COLORS[settings.page_theme],
+        window_radius="16px" if radius else "0px",
+        control_radius="8px" if radius else "0px",
+        small_radius="7px" if radius else "0px",
+    )
+
+
+def _context_menu_style(rounded_corners: bool) -> str:
+    return _CONTEXT_MENU_TEMPLATE.substitute(
+        menu_radius="6px" if rounded_corners else "0px"
+    )
 
 
 def is_vertical_edge(edge: Qt.Edge) -> bool:
@@ -328,11 +367,18 @@ class MainWindow(QWidget):
     action_requested = Signal()
     copy_requested = Signal()
 
-    def __init__(self, *, auto_hide: bool = True) -> None:
+    def __init__(
+        self,
+        *,
+        auto_hide: bool = True,
+        settings: AppSettings | None = None,
+        settings_store: SettingsStore | None = None,
+    ) -> None:
         super().__init__()
+        self._settings = settings or AppSettings()
+        self._settings_store = settings_store
         self._source = DEFAULT_INPUT_SOURCE
         self._mode = DEFAULT_MODE
-        self._post_action = DEFAULT_POST_RECOGNITION_ACTION
         self._engine_ready = False
         self._busy = False
         self._has_result = False
@@ -385,8 +431,20 @@ class MainWindow(QWidget):
         return self._mode
 
     @property
-    def post_recognition_action(self) -> PostRecognitionAction:
-        return self._post_action
+    def show_window_after_recognition(self) -> bool:
+        return self._settings.show_window_after_recognition
+
+    @property
+    def auto_copy_after_recognition(self) -> bool:
+        return self._settings.auto_copy_after_recognition
+
+    @property
+    def completion_sound(self) -> bool:
+        return self._settings.completion_sound
+
+    @property
+    def _auto_collapse_enabled(self) -> bool:
+        return self._auto_hide and self._settings.auto_collapse
 
     @property
     def is_collapsed(self) -> bool:
@@ -467,29 +525,6 @@ class MainWindow(QWidget):
         header.addWidget(self._close_button)
         expanded_layout.addLayout(header)
 
-        source_row = QHBoxLayout()
-        source_row.setSpacing(8)
-        self._source_group = QButtonGroup(self)
-        self._source_group.setExclusive(True)
-        self._source_buttons: dict[InputSource, QPushButton] = {}
-        self._source_by_id: dict[int, InputSource] = {}
-        for button_id, source in enumerate(
-            (InputSource.SCREENSHOT, InputSource.FILE_UPLOAD)
-        ):
-            button = QPushButton(
-                INPUT_SOURCE_DISPLAY_NAMES[source],
-                self._expanded_page,
-            )
-            self._configure_choice_button(button)
-            self._source_group.addButton(button, button_id)
-            self._source_buttons[source] = button
-            self._source_by_id[button_id] = source
-            source_row.addWidget(button, 1)
-        self._source_group.idClicked.connect(self._on_source_clicked)
-        expanded_layout.addLayout(source_row)
-        self._screenshot_source_button = self._source_buttons[InputSource.SCREENSHOT]
-        self._file_source_button = self._source_buttons[InputSource.FILE_UPLOAD]
-
         self._mode_buttons: dict[RecognitionMode, QPushButton] = {}
         self._mode_by_id: dict[int, RecognitionMode] = {}
         self._mode_group = QButtonGroup(self)
@@ -502,7 +537,7 @@ class MainWindow(QWidget):
         mode_grid.setColumnStretch(1, 1)
         for button_id, mode in enumerate(RecognitionMode):
             button = QPushButton(MODE_DISPLAY_NAMES[mode], self._expanded_page)
-            self._configure_choice_button(button)
+            self._configure_mode_button(button)
             self._mode_group.addButton(button, button_id)
             self._mode_buttons[mode] = button
             self._mode_by_id[button_id] = mode
@@ -510,33 +545,34 @@ class MainWindow(QWidget):
         self._mode_group.idClicked.connect(self._on_mode_clicked)
         expanded_layout.addLayout(mode_grid)
 
-        post_action_row = QHBoxLayout()
-        post_action_row.setSpacing(8)
-        post_action_label = QLabel("识别后", self._expanded_page)
-        post_action_label.setObjectName("optionLabel")
-        post_action_row.addWidget(post_action_label)
-        self._post_action_group = QButtonGroup(self)
-        self._post_action_group.setExclusive(True)
-        self._post_action_buttons: dict[PostRecognitionAction, QPushButton] = {}
-        self._post_action_by_id: dict[int, PostRecognitionAction] = {}
-        for button_id, action in enumerate(PostRecognitionAction):
+        action_row = QHBoxLayout()
+        action_row.setSpacing(8)
+        self._source_group = QButtonGroup(self)
+        self._source_group.setExclusive(True)
+        self._source_buttons: dict[InputSource, QPushButton] = {}
+        self._source_by_id: dict[int, InputSource] = {}
+        for button_id, source in enumerate(
+            (InputSource.SCREENSHOT, InputSource.FILE_UPLOAD)
+        ):
             button = QPushButton(
-                POST_RECOGNITION_ACTION_DISPLAY_NAMES[action],
+                INPUT_SOURCE_DISPLAY_NAMES[source],
                 self._expanded_page,
             )
-            self._configure_choice_button(button)
-            self._post_action_group.addButton(button, button_id)
-            self._post_action_buttons[action] = button
-            self._post_action_by_id[button_id] = action
-            post_action_row.addWidget(button, 1)
-        self._post_action_group.idClicked.connect(self._on_post_action_clicked)
-        expanded_layout.addLayout(post_action_row)
+            self._configure_source_tab(button)
+            self._source_group.addButton(button, button_id)
+            self._source_buttons[source] = button
+            self._source_by_id[button_id] = source
+            action_row.addWidget(button)
+        self._source_group.idClicked.connect(self._on_source_clicked)
+        self._screenshot_source_button = self._source_buttons[InputSource.SCREENSHOT]
+        self._file_source_button = self._source_buttons[InputSource.FILE_UPLOAD]
 
-        self._action_button = QPushButton(self._expanded_page)
+        self._action_button = QPushButton("开始识别", self._expanded_page)
         self._action_button.setObjectName("actionButton")
-        self._action_button.setMinimumHeight(36)
+        self._action_button.setFixedHeight(38)
         self._action_button.clicked.connect(self.action_requested)
-        expanded_layout.addWidget(self._action_button)
+        action_row.addWidget(self._action_button, 1)
+        expanded_layout.addLayout(action_row)
 
         self._current_result_label = QLabel(self._expanded_page)
         self._current_result_label.setObjectName("currentSourceLabel")
@@ -586,38 +622,41 @@ class MainWindow(QWidget):
         panel_layout.addWidget(self._collapsed_page)
         panel_layout.addWidget(self._expanded_page)
 
-        self.setTabOrder(self._screenshot_source_button, self._file_source_button)
-        self.setTabOrder(
-            self._file_source_button, self._mode_buttons[RecognitionMode.GENERAL]
-        )
         self.setTabOrder(
             self._mode_buttons[RecognitionMode.GENERAL],
-            self._post_action_buttons[PostRecognitionAction.SHOW_WINDOW],
+            self._screenshot_source_button,
         )
-        self.setTabOrder(
-            self._post_action_buttons[PostRecognitionAction.SHOW_WINDOW],
-            self._action_button,
-        )
+        self.setTabOrder(self._screenshot_source_button, self._file_source_button)
+        self.setTabOrder(self._file_source_button, self._action_button)
         self.setTabOrder(self._action_button, self._editor)
         self.setTabOrder(self._editor, self._copy_button)
 
         self._screenshot_source_button.setChecked(True)
         self._mode_buttons[self._mode].setChecked(True)
-        self._post_action_buttons[self._post_action].setChecked(True)
-        self._update_action_text()
 
     @staticmethod
-    def _configure_choice_button(button: QPushButton) -> None:
-        button.setObjectName("choiceButton")
+    def _configure_mode_button(button: QPushButton) -> None:
+        button.setObjectName("modeButton")
         button.setCheckable(True)
         button.setSizePolicy(
             QSizePolicy.Policy.Expanding,
             QSizePolicy.Policy.Fixed,
         )
-        button.setMinimumHeight(30)
+        button.setMinimumHeight(40)
+
+    @staticmethod
+    def _configure_source_tab(button: QPushButton) -> None:
+        button.setObjectName("sourceTab")
+        button.setCheckable(True)
+        button.setSizePolicy(
+            QSizePolicy.Policy.Fixed,
+            QSizePolicy.Policy.Fixed,
+        )
+        button.setFixedWidth(64)
+        button.setFixedHeight(38)
 
     def _apply_style(self) -> None:
-        self.setStyleSheet(_STYLE_SHEET)
+        self.setStyleSheet(_style_sheet(self._settings))
 
     def _available_geometry(self) -> QRect:
         screen = QGuiApplication.primaryScreen()
@@ -689,7 +728,7 @@ class MainWindow(QWidget):
             )
         )
         self._collapse_timer.stop()
-        if not self._auto_hide or self._collapsed:
+        if not self._auto_collapse_enabled or self._collapsed:
             self._visibility_timer.stop()
         elif not self._visibility_timer.isActive():
             self._visibility_timer.start()
@@ -710,11 +749,52 @@ class MainWindow(QWidget):
     def present_result(self) -> None:
         """Open and keep the panel visible until the pointer enters it."""
         self._collapse_timer.stop()
-        if self._auto_hide:
+        if self._auto_collapse_enabled:
             self._hold_for_result = True
         if self._collapsed:
             self.expand()
         self.raise_()
+
+    def apply_settings(self, settings: AppSettings) -> None:
+        previous = self._settings
+        self._settings = settings
+        if (
+            previous.page_theme is not settings.page_theme
+            or previous.rounded_corners != settings.rounded_corners
+        ):
+            self._apply_style()
+        if previous.auto_collapse != settings.auto_collapse:
+            self._sync_auto_collapse()
+
+    def _sync_auto_collapse(self) -> None:
+        if not self._auto_collapse_enabled:
+            self._visibility_timer.stop()
+            self._collapse_timer.stop()
+            self._hold_for_result = False
+        elif not self._collapsed and not self._visibility_timer.isActive():
+            self._visibility_timer.start()
+
+    def _edit_settings(self) -> None:
+        dialog = SettingsDialog(self._settings, self)
+        self._center_dialog(dialog)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        self.apply_settings(dialog.settings())
+        if self._settings_store is not None:
+            try:
+                self._settings_store.save(self._settings)
+            except SettingsError as exc:
+                QMessageBox.warning(self, "设置", str(exc))
+
+    def _center_dialog(self, dialog: QDialog) -> None:
+        screen = self.screen() or QGuiApplication.primaryScreen()
+        if screen is None:
+            return
+        dialog.adjustSize()
+        available = screen.availableGeometry()
+        frame = dialog.frameGeometry()
+        frame.moveCenter(available.center())
+        dialog.move(frame.topLeft())
 
     def _start_tab_drag(self, press_position: QPoint) -> None:
         if not self._collapsed:
@@ -782,7 +862,7 @@ class MainWindow(QWidget):
 
     def _poll_auto_hide(self) -> None:
         if (
-            not self._auto_hide
+            not self._auto_collapse_enabled
             or self._collapsed
             or self._closing
             or not self.isVisible()
@@ -823,19 +903,11 @@ class MainWindow(QWidget):
             or QApplication.activePopupWidget() is not None
         )
 
-    def _update_action_text(self) -> None:
-        if self._source is InputSource.SCREENSHOT:
-            self._action_button.setText("截图识别")
-        else:
-            self._action_button.setText("选择图片")
-
     def _update_controls(self) -> None:
         selectors_enabled = not self._busy
         for button in self._source_buttons.values():
             button.setEnabled(selectors_enabled)
         for button in self._mode_buttons.values():
-            button.setEnabled(selectors_enabled)
-        for button in self._post_action_buttons.values():
             button.setEnabled(selectors_enabled)
         self._action_button.setEnabled(self._engine_ready and not self._busy)
 
@@ -850,7 +922,6 @@ class MainWindow(QWidget):
         if source is None or source is self._source:
             return
         self._source = source
-        self._update_action_text()
         self.source_selected.emit(source)
 
     def _on_mode_clicked(self, button_id: int) -> None:
@@ -859,12 +930,6 @@ class MainWindow(QWidget):
             return
         self._mode = mode
         self.mode_selected.emit(mode)
-
-    def _on_post_action_clicked(self, button_id: int) -> None:
-        action = self._post_action_by_id.get(button_id)
-        if action is None or action is self._post_action:
-            return
-        self._post_action = action
 
     def _on_editor_text_changed(self) -> None:
         self._copy_button.setEnabled(bool(self._editor.toPlainText()))
@@ -883,7 +948,6 @@ class MainWindow(QWidget):
     def set_source(self, source: InputSource) -> None:
         self._source = source
         self._source_buttons[source].setChecked(True)
-        self._update_action_text()
 
     def set_mode(self, mode: RecognitionMode) -> None:
         self._mode = mode
@@ -955,7 +1019,10 @@ class MainWindow(QWidget):
 
     def _build_tab_menu(self) -> QMenu:
         menu = QMenu(self)
-        menu.setStyleSheet(_CONTEXT_MENU_STYLE)
+        menu.setStyleSheet(_context_menu_style(self._settings.rounded_corners))
+        settings_action = menu.addAction("设置")
+        settings_action.triggered.connect(self._edit_settings)
+        menu.addSeparator()
         exit_action = menu.addAction("退出")
         exit_action.triggered.connect(self.close)
         return menu

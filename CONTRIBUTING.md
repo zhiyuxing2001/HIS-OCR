@@ -41,7 +41,7 @@ The result is `dist/HIS-OCR/`. The CI `Windows x64 test package` job builds the 
 - Do not add runtime network access, resource downloads, automatic updates, or telemetry.
 - Do not add registry access or use QSettings.
 - The application must write only below its own `data/` directory. Do not use AppData, ProgramData, or the system temporary directory.
-- Do not write screenshots, OCR results, history, or production logs to disk. The desktop preview keeps its current result in memory only.
+- Do not write screenshots, OCR results, history, or production logs to disk. The desktop preview keeps its current result in memory only. User preferences may be written only to `data/settings.ini` using the settings store.
 - Do not commit real patient data. Use synthetic samples or approved de-identified data only.
 - Bundle every runtime dependency, model, font, dictionary, and license with the application.
 - Bundled third-party runtime assets must be covered by the manifest and pinned by SHA-256. Use `scripts/fetch_assets.py` during development when asset updates are approved.
@@ -51,7 +51,7 @@ The result is `dist/HIS-OCR/`. The CI `Windows x64 test package` job builds the 
 - Do not add native file dialogs, Shell icon providers, QStandardPaths, QDesktopServices, QProcess, or subprocess calls to application code. Use the custom local picker in `his_ocr/ui/file_picker.py`.
 - Native OS calls and `ctypes` imports must stay under `his_ocr/ui/native/`. Do not call Win32, Carbon, CoreGraphics, or other platform APIs from UI logic, the OCR core, or the report builders.
 - Clipboard use is output-only: do not read clipboard images or add clipboard-image recognition.
-- UI tests must run with `QT_QPA_PLATFORM=offscreen`, use synthetic images and fake services, and avoid real screen capture or real global-hotkey registration. Changes to screenshot capture, DPI mapping, the file picker, the global shortcut, the dock's click/drag/edge snapping/collapse behavior, the right-click exit menu, taskbar visibility, or post-recognition delivery also need manual validation on a real desktop; Windows CI alone is not sufficient.
+- UI tests must run with `QT_QPA_PLATFORM=offscreen`, use synthetic images and fake services, and avoid real screen capture or real global-hotkey registration. Changes to screenshot capture, DPI mapping, the file picker, the global shortcut, the dock's click/drag/edge snapping/collapse behavior, the right-click exit/settings menus, taskbar visibility, theme/rounding, settings persistence, or post-recognition delivery also need manual validation on a real desktop; Windows CI alone is not sufficient.
 
 ## Branching and pull requests
 
