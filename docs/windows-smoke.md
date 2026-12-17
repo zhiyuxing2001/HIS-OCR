@@ -81,7 +81,7 @@ uv run python -B -m his_ocr
 - [ ] The picker lists local fixed/removable drives and local folders only. Mapped network drives and UNC paths are not available.
 - [ ] Directories with symlinks/junctions to remote locations are not traversed.
 - [ ] Selecting `smoke-lab.png` (source build) or `samples\lab_report.png` (packaged build) starts recognition automatically.
-- [ ] The packaged `samples\` folder includes `exam_report_inline.png`, `lab_report_grouped.png`, and `medical_record_inline.png` for the M3 layout checks.
+- [ ] The packaged `samples\` folder includes `exam_report_inline.png`, `lab_report_grouped.png`, `lab_report_two_column.png`, and `medical_record_inline.png` for the M3 layout checks.
 - [ ] The result identifies the source file name and the configured recognition mode.
 - [ ] Selecting an unsupported or corrupt file shows an error and does not crash.
 - [ ] No PDF, multiple-file, or batch selection is possible.
@@ -122,6 +122,8 @@ uv run python -B -m his_ocr
 - [ ] Upload `samples\exam_report_inline.png` with `检查报告识别`; headings printed inline with a colon are split into a heading line and content line (for example `检查所见：` followed by its content) without losing text.
 - [ ] Upload `samples\medical_record_inline.png` with `病历识别`; the inline record headings are split the same way and the sections remain ordered.
 - [ ] Upload `samples\lab_report_grouped.png` with `检验报告识别`; printed group headings such as `血常规` and `肝功能` are retained, and data rows remain compact.
+- [ ] Upload `samples\lab_report_two_column.png` with `检验报告识别`; both side-by-side borderless blocks are parsed, code and name columns are both retained, and the arrow flag appears after the result/unit.
+- [ ] The two-column sample has no warning indicator and contains no printed reference ranges in the copied text.
 - [ ] The ruled `samples\lab_report.png` still produces its compact `WBC`, `RBC`, and `PLT` lines. Unknown or incomplete rows, if introduced in a test image, remain raw and set the warning indicator.
 - [ ] General recognition of a row with several printed cells joins them into one visual text row instead of placing each detected box on a separate line.
 - [ ] Low-confidence or explanatory warnings appear only in the warning panel and never inside the copied text. If no low-confidence or fallback warning can be produced with the available synthetic images, record that limitation instead of marking it passed.

@@ -3,11 +3,12 @@
 Columns are reconstructed from the printed header and optional table-line
 geometry. The parser never guesses missing values, units, or flags: unreliable
 rows are kept as raw text with warnings, and non-empty rows are never silently
-dropped.
+dropped. Side-by-side borderless tables are parsed as separate column blocks.
 """
 
 from __future__ import annotations
 
+import re
 from bisect import bisect_right
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
@@ -24,9 +25,19 @@ from .table_grid import LabTableGrid, TextBand, detect_table_grid
 from .types import ReportWarning
 
 _HEADER_NOISE = str.maketrans("", "", " \t\r\n\u3000:：()（）[]【】")
-_ROLE_ORDER = ("item", "result", "unit", "flag", "reference", "ignore")
+_ROLE_ORDER = ("item", "name", "result", "unit", "flag", "reference", "ignore")
+_LABEL_ROLES = frozenset({"item", "name"})
+_VALUE_ROLES = frozenset({"result", "unit", "flag", "reference", "ignore"})
+_ARROW_RE = re.compile(r"[↑↓]+")
+_REFERENCE_SUFFIX_RE = re.compile(
+    r"(?P<reference>"
+    r"(?:\d+(?:\.\d+)?\s*[-–—~]\s*\d+(?:\.\d+)?)"
+    r"|(?:[<>≤≥]=?\s*\d+(?:\.\d+)?)"
+    r")$"
+)
 _HEADER_FRAGMENT_GAP_RATIO = 1.0
 _ROW_CONTINUATION_GAP_RATIO = 1.5
+_SPAN_TOLERANCE_RATIO = 0.5
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,11 +62,13 @@ class _HeaderCell:
 @dataclass(frozen=True, slots=True)
 class _DataRow:
     item: str
+    name: str
     value: str
     unit: str
     flag: str
     reference: str
     unknown: tuple[OcrLine, ...]
+    spanning: tuple[OcrLine, ...]
     raw: str
 
 
@@ -151,6 +164,33 @@ def _coalesced_header_cells(
     return cells
 
 
+def _header_block_is_valid(cells: Sequence[_HeaderCell]) -> bool:
+    roles = [cell.role for cell in cells if cell.role is not None]
+    return (
+        "result" in roles
+        and any(role in _LABEL_ROLES for role in roles)
+        and len(roles) == len(set(roles))
+    )
+
+
+def _split_header_blocks(cells: Sequence[_HeaderCell]) -> list[list[_HeaderCell]]:
+    blocks: list[list[_HeaderCell]] = []
+    current: list[_HeaderCell] = []
+    for cell in sorted(cells, key=lambda item: item.center_x):
+        if current:
+            roles = {item.role for item in current if item.role is not None}
+            if "result" in roles and (
+                cell.role in _LABEL_ROLES
+                or (cell.role is not None and cell.role in roles)
+            ):
+                blocks.append(current)
+                current = []
+        current.append(cell)
+    if current:
+        blocks.append(current)
+    return blocks
+
+
 def _row_is_close(
     current: Sequence[OcrLine],
     following: Sequence[OcrLine],
@@ -165,18 +205,97 @@ def _row_is_close(
     return gap <= median_height * _ROW_CONTINUATION_GAP_RATIO
 
 
+def _extract_arrows(value: str, unit: str, flag: str) -> tuple[str, str, str]:
+    found: list[str] = []
+
+    def clean(text: str) -> str:
+        arrows = "".join(_ARROW_RE.findall(text))
+        if arrows:
+            found.append(arrows)
+        return normalize_text(_ARROW_RE.sub(" ", text))
+
+    cleaned_value = clean(value)
+    cleaned_unit = clean(unit)
+    cleaned_flag = clean(flag)
+    flags = "".join(part for part in (cleaned_flag, *found) if part)
+    return cleaned_value, cleaned_unit, flags
+
+
+def _is_arrow_only(text: str) -> bool:
+    stripped = normalize_text(text)
+    return bool(stripped) and all(character in "↑↓" for character in stripped)
+
+
+def _split_merged_reference(text: str) -> tuple[str, str] | None:
+    normalized = normalize_text(text)
+    match = _REFERENCE_SUFFIX_RE.search(normalized)
+    if match is None:
+        return None
+    prefix = normalized[: match.start()].strip()
+    reference = match.group("reference").strip()
+    if not prefix or not reference:
+        return None
+    return prefix, reference
+
+
+def _line_with_text(line: OcrLine, text: str) -> OcrLine:
+    return OcrLine(
+        text=text,
+        confidence=line.confidence,
+        points=line.points,
+    )
+
+
+def _split_spanning_unit_value(
+    line: OcrLine,
+    role: str,
+    boundaries: Sequence[float],
+    role_indices: Mapping[str, int],
+    tolerance: float,
+    cells: dict[str, list[OcrLine]],
+) -> bool:
+    if role not in {"unit", "reference"}:
+        return False
+    unit_index = role_indices.get("unit")
+    reference_index = role_indices.get("reference")
+    if (
+        unit_index is None
+        or reference_index is None
+        or reference_index != unit_index + 1
+    ):
+        return False
+    unit_left = boundaries[unit_index - 1] if unit_index > 0 else float("-inf")
+    if line.left < unit_left - tolerance:
+        return False
+    split = _split_merged_reference(line.text)
+    if split is None:
+        return False
+    prefix, reference = split
+    cells["unit"].append(_line_with_text(line, prefix))
+    cells["reference"].append(_line_with_text(line, reference))
+    return True
+
+
 def _make_description(
     cells: Mapping[str, Sequence[OcrLine]],
     unknown_lines: Sequence[OcrLine],
+    spanning_lines: Sequence[OcrLine],
     row_lines: Sequence[OcrLine],
 ) -> _DataRow:
+    value, unit, flag = _extract_arrows(
+        _join_cell(cells.get("result", ())),
+        _join_cell(cells.get("unit", ())),
+        _join_cell(cells.get("flag", ())),
+    )
     return _DataRow(
         item=_join_cell(cells.get("item", ())),
-        value=_join_cell(cells.get("result", ())),
-        unit=_join_cell(cells.get("unit", ())),
-        flag=_join_cell(cells.get("flag", ())),
+        name=_join_cell(cells.get("name", ())),
+        value=value,
+        unit=unit,
+        flag=flag,
         reference=_join_cell(cells.get("reference", ())),
         unknown=tuple(unknown_lines),
+        spanning=tuple(spanning_lines),
         raw=join_row_text(row_lines),
     )
 
@@ -188,11 +307,34 @@ def _describe_row(
     unknown_roles: set[str],
 ) -> _DataRow:
     cells: dict[str, list[OcrLine]] = defaultdict(list)
+    spanning: list[OcrLine] = []
+    boundaries = [(left + right) / 2.0 for left, right in pairwise(centers)]
+    roles = [column.role for column in columns]
+    role_indices = {role: index for index, role in enumerate(roles)}
     for line in row:
-        column = columns[_column_for_x(line.center_x, centers)]
+        column_index = _column_for_x(line.center_x, centers)
+        column = columns[column_index]
+        tolerance = line.height * _SPAN_TOLERANCE_RATIO
+        lower = boundaries[column_index - 1] if column_index > 0 else float("-inf")
+        upper = (
+            boundaries[column_index] if column_index < len(boundaries) else float("inf")
+        )
+        columns_span = line.left < lower - tolerance or line.right > upper + tolerance
+        if columns_span and not _is_arrow_only(line.text):
+            if _split_spanning_unit_value(
+                line,
+                column.role,
+                boundaries,
+                role_indices,
+                tolerance,
+                cells,
+            ):
+                continue
+            if column.role in _VALUE_ROLES:
+                spanning.append(line)
         cells[column.role].append(line)
     unknown = tuple(line for role in unknown_roles for line in cells.get(role, ()))
-    return _make_description(cells, unknown, row)
+    return _make_description(cells, unknown, spanning, row)
 
 
 def _row_numbers(row_numbers: Sequence[int]) -> str:
@@ -204,13 +346,14 @@ def _append_row_warnings(
     code: str,
     row_numbers: Sequence[int],
     row_message: str,
+    table_label: str,
 ) -> None:
     if not row_numbers:
         return
     warnings.append(
         ReportWarning(
             code,
-            f"检验表第 {_row_numbers(row_numbers)} 行{row_message}",
+            f"{table_label}第 {_row_numbers(row_numbers)} 行{row_message}",
         )
     )
 
@@ -219,25 +362,33 @@ def _extract_rows(
     descriptions: Sequence[_DataRow],
     data_rows: Sequence[Sequence[OcrLine]],
     group_labels: set[str],
+    table_label: str,
 ) -> tuple[tuple[str, ...], tuple[ReportWarning, ...]]:
     warnings: list[ReportWarning] = []
     unknown_rows: list[int] = []
+    spanning_rows: list[int] = []
     unparsed_rows: list[int] = []
     output_rows: list[str] = []
-    pending_item: str | None = None
+    pending_label: tuple[str, str] | None = None
 
     for index, description in enumerate(descriptions):
         row_number = index + 1
         row = data_rows[index]
 
         if (
-            pending_item is not None
+            pending_label is not None
             and not description.item
+            and not description.name
             and description.value
             and not description.unknown
+            and not description.spanning
         ):
-            description = replace(description, item=pending_item)
-            pending_item = None
+            description = replace(
+                description,
+                item=pending_label[0],
+                name=pending_label[1],
+            )
+            pending_label = None
 
         if _normalise_label(description.raw) in group_labels:
             output_rows.append(description.raw)
@@ -248,8 +399,14 @@ def _extract_rows(
             unknown_rows.append(row_number)
             continue
 
-        is_item_only = bool(
-            description.item
+        if description.spanning:
+            output_rows.append(description.raw)
+            spanning_rows.append(row_number)
+            continue
+
+        has_label = bool(description.item or description.name)
+        is_label_only = bool(
+            has_label
             and not (
                 description.value
                 or description.unit
@@ -257,35 +414,46 @@ def _extract_rows(
                 or description.reference
             )
         )
-        if is_item_only:
-            if _normalise_label(description.item) in group_labels:
-                output_rows.append(description.item)
+        if is_label_only:
+            label = " ".join(
+                part for part in (description.item, description.name) if part
+            )
+            if (
+                _normalise_label(description.item) in group_labels
+                or _normalise_label(description.name) in group_labels
+            ):
+                output_rows.append(label)
                 continue
 
             if index + 1 < len(descriptions):
                 following = descriptions[index + 1]
                 if (
                     not following.item
+                    and not following.name
                     and following.value
                     and not following.unknown
+                    and not following.spanning
                     and _row_is_close(row, data_rows[index + 1])
                 ):
-                    pending_item = description.item
+                    pending_label = (description.item, description.name)
                     continue
 
             output_rows.append(description.raw)
             unparsed_rows.append(row_number)
             continue
 
-        if description.item and description.value:
+        if has_label and description.value:
+            label = " ".join(
+                part for part in (description.item, description.name) if part
+            )
             output_rows.append(
-                f"{description.item} "
+                f"{label} "
                 f"{_compose_result(description.value, description.unit, description.flag)}"
             )
             continue
 
         if (
-            description.item
+            has_label
             or description.value
             or description.unit
             or description.flag
@@ -299,12 +467,21 @@ def _extract_rows(
         "lab_unknown_column",
         unknown_rows,
         "包含未识别的列，已保留原始行文本。",
+        table_label,
+    )
+    _append_row_warnings(
+        warnings,
+        "lab_spanning_row",
+        spanning_rows,
+        "存在跨列识别的文本，已保留原始行文本。",
+        table_label,
     )
     _append_row_warnings(
         warnings,
         "lab_unparsed_row",
         unparsed_rows,
         "字段不完整，已保留原始行文本。",
+        table_label,
     )
     return tuple(output_rows), tuple(warnings)
 
@@ -318,57 +495,82 @@ def _extract_geometry(
     if not rows:
         return LabTableExtraction(table_found=False)
 
+    header_row: list[OcrLine] | None = None
+    header_blocks: list[list[_HeaderCell]] = []
     header_index: int | None = None
-    header_cells: list[_HeaderCell] = []
     for index, row in enumerate(rows):
         cells = _coalesced_header_cells(row, aliases)
         roles = {cell.role for cell in cells if cell.role is not None}
-        if "item" in roles and "result" in roles:
-            header_index = index
-            header_cells = cells
-            break
+        if "result" not in roles or not (_LABEL_ROLES & roles):
+            continue
+        blocks = _split_header_blocks(cells)
+        if not all(_header_block_is_valid(block) for block in blocks):
+            return LabTableExtraction(
+                table_found=False,
+                warnings=(
+                    ReportWarning(
+                        "lab_ambiguous_columns",
+                        "检验表存在重复的列标题，已按通用文本输出。",
+                    ),
+                ),
+            )
+        header_row = row
+        header_blocks = blocks
+        header_index = index
+        break
 
-    if header_index is None:
+    if header_row is None or header_index is None:
         return LabTableExtraction(table_found=False)
 
-    role_counts: dict[str, int] = defaultdict(int)
-    for cell in header_cells:
-        if cell.role is not None:
-            role_counts[cell.role] += 1
-    duplicated = [role for role, count in role_counts.items() if count > 1]
-    if duplicated:
-        return LabTableExtraction(
-            table_found=False,
-            warnings=(
-                ReportWarning(
-                    "lab_ambiguous_columns",
-                    "检验表存在重复的列标题，已按通用文本输出。",
-                ),
-            ),
-        )
+    header_blocks.sort(key=lambda block: min(cell.center_x for cell in block))
+    boundaries = [
+        (max(cell.center_x for cell in left) + min(cell.center_x for cell in right))
+        / 2.0
+        for left, right in pairwise(header_blocks)
+    ]
+    header_floor = max(line.bottom for line in header_row)
+    remaining_lines = [line for line in lines if line.center_y > header_floor]
 
-    header_sorted = sorted(header_cells, key=lambda cell: cell.center_x)
-    columns: list[_Column] = []
-    for index, cell in enumerate(header_sorted):
-        columns.append(
+    output_rows: list[str] = []
+    warnings: list[ReportWarning] = []
+    multiple_blocks = len(header_blocks) > 1
+    for block_index, block in enumerate(header_blocks):
+        block_lines = [
+            line
+            for line in remaining_lines
+            if bisect_right(boundaries, line.center_x) == block_index
+        ]
+        block_rows = group_rows(block_lines)
+        columns = [
             _Column(
                 role=cell.role or f"unknown_{index}",
                 center_x=cell.center_x,
             )
+            for index, cell in enumerate(block)
+        ]
+        centers = [column.center_x for column in columns]
+        unknown_roles = {
+            column.role for column in columns if column.role.startswith("unknown_")
+        }
+        descriptions = [
+            _describe_row(row, columns, centers, unknown_roles) for row in block_rows
+        ]
+        table_label = (
+            f"检验表（第 {block_index + 1} 列）" if multiple_blocks else "检验表"
         )
-    centers = [column.center_x for column in columns]
-    unknown_roles = {
-        column.role for column in columns if column.role.startswith("unknown_")
-    }
-    data_rows = rows[header_index + 1 :]
-    descriptions = [
-        _describe_row(row, columns, centers, unknown_roles) for row in data_rows
-    ]
-    output_rows, warnings = _extract_rows(descriptions, data_rows, group_labels)
+        block_output, block_warnings = _extract_rows(
+            descriptions,
+            block_rows,
+            group_labels,
+            table_label,
+        )
+        output_rows.extend(block_output)
+        warnings.extend(block_warnings)
+
     return LabTableExtraction(
         table_found=True,
-        rows=output_rows,
-        warnings=warnings,
+        rows=tuple(output_rows),
+        warnings=tuple(warnings),
     )
 
 
@@ -408,7 +610,7 @@ def _grid_header_data_start(
         roles = [
             aliases.get(_normalise_label(text)) if text else None for text in cells
         ]
-        if "item" in roles and "result" in roles:
+        if "result" in roles and any(role in _LABEL_ROLES for role in roles):
             anchor = index
             resolved = roles
             break
@@ -467,7 +669,7 @@ def _describe_grid_row(
             unknown.append(line)
             continue
         cells[roles[column_index]].append(line)
-    return _make_description(cells, unknown, row)
+    return _make_description(cells, unknown, (), row)
 
 
 def _extract_grid(
@@ -483,7 +685,12 @@ def _extract_grid(
     data_start, roles = header_result
     data_rows = row_lines[data_start:]
     descriptions = [_describe_grid_row(row, grid, roles) for row in data_rows]
-    output_rows, warnings = _extract_rows(descriptions, data_rows, group_labels)
+    output_rows, warnings = _extract_rows(
+        descriptions,
+        data_rows,
+        group_labels,
+        "检验表",
+    )
     return LabTableExtraction(
         table_found=True,
         rows=output_rows,

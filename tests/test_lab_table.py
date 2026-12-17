@@ -37,6 +37,21 @@ def _row_lines(
     return lines
 
 
+def _two_column_header_lines() -> list:
+    return [
+        make_line("项目", 20, HEADER_TOP, width=60, height=HEADER_HEIGHT),
+        make_line("中文名称", 140, HEADER_TOP, width=100, height=HEADER_HEIGHT),
+        make_line("结果", 430, HEADER_TOP, width=60, height=HEADER_HEIGHT),
+        make_line("单位", 600, HEADER_TOP, width=60, height=HEADER_HEIGHT),
+        make_line("参考范围", 740, HEADER_TOP, width=120, height=HEADER_HEIGHT),
+        make_line("项目", 920, HEADER_TOP, width=60, height=HEADER_HEIGHT),
+        make_line("中文名称", 1040, HEADER_TOP, width=100, height=HEADER_HEIGHT),
+        make_line("结果", 1330, HEADER_TOP, width=60, height=HEADER_HEIGHT),
+        make_line("单位", 1500, HEADER_TOP, width=60, height=HEADER_HEIGHT),
+        make_line("参考范围", 1640, HEADER_TOP, width=120, height=HEADER_HEIGHT),
+    ]
+
+
 @pytest.fixture(scope="module")
 def builder(project_root: Path) -> ReportTextBuilder:
     return ReportTextBuilder(load_report_config(project_root / "config"))
@@ -70,6 +85,108 @@ def test_group_heading_without_result_is_preserved(builder: ReportTextBuilder) -
 
     assert result.text == "血常规\nWBC 12*10^8/L↑"
     assert result.warnings == ()
+
+
+def test_two_column_borderless_table_uses_code_and_name(
+    builder: ReportTextBuilder,
+) -> None:
+    lines = [
+        *_two_column_header_lines(),
+        make_line("*WBC", 20, 160, width=80),
+        make_line("*白细胞计数", 130, 160, width=170),
+        make_line("7.77", 440, 160, width=60),
+        make_line("↑", 528, 160, width=34),
+        make_line("*10^9/L", 597, 160, width=114),
+        make_line("3.5-9.5", 718, 160, width=114),
+        make_line("*HCT", 910, 160, width=70),
+        make_line("*红细胞压积", 1020, 160, width=158),
+        make_line("33.30", 1331, 160, width=80),
+        make_line("%", 1489, 160, width=24),
+        make_line("30-50", 1611, 160, width=81),
+        make_line("ABO", 910, 220, width=60),
+        make_line("ABO血型正定型", 1020, 220, width=200),
+        make_line("A", 1331, 220, width=20),
+        make_line("ALT", 20, 220, width=60),
+        make_line("丙氨酸氨基转移酶", 130, 220, width=230),
+        make_line("41", 440, 220, width=30),
+        make_line("U/L", 600, 220, width=50),
+        make_line("7-56", 718, 220, width=60),
+    ]
+
+    result = builder.build(
+        make_page(lines, width=1900, height=500),
+        RecognitionMode.LAB_REPORT,
+    )
+
+    assert result.text == (
+        "*WBC *白细胞计数 7.77*10^9/L↑\n"
+        "ALT 丙氨酸氨基转移酶 41U/L\n"
+        "*HCT *红细胞压积 33.30%\n"
+        "ABO ABO血型正定型 A"
+    )
+    assert result.warnings == ()
+
+
+def test_name_only_header_is_accepted(builder: ReportTextBuilder) -> None:
+    lines = [
+        make_line("中文名称", 140, HEADER_TOP, width=100, height=HEADER_HEIGHT),
+        make_line("结果", 430, HEADER_TOP, width=60, height=HEADER_HEIGHT),
+        make_line("单位", 600, HEADER_TOP, width=60, height=HEADER_HEIGHT),
+        make_line("参考范围", 740, HEADER_TOP, width=120, height=HEADER_HEIGHT),
+        make_line("白细胞计数", 130, 160, width=170),
+        make_line("7.77", 440, 160, width=60),
+        make_line("*10^9/L", 597, 160, width=114),
+        make_line("3.5-9.5", 718, 160, width=114),
+    ]
+
+    result = builder.build(
+        make_page(lines, width=1000, height=400),
+        RecognitionMode.LAB_REPORT,
+    )
+
+    assert result.text == "白细胞计数 7.77*10^9/L"
+    assert result.warnings == ()
+
+
+def test_merged_unit_and_reference_text_is_split_at_the_reference_range(
+    builder: ReportTextBuilder,
+) -> None:
+    lines = [
+        *_two_column_header_lines(),
+        make_line("*WBC", 20, 160, width=80),
+        make_line("*白细胞计数", 130, 160, width=170),
+        make_line("7.77", 440, 160, width=60),
+        make_line("*10^9/L4.0-10.0", 597, 160, width=230),
+    ]
+
+    result = builder.build(
+        make_page(lines, width=1900, height=500),
+        RecognitionMode.LAB_REPORT,
+    )
+
+    assert result.text == "*WBC *白细胞计数 7.77*10^9/L"
+    assert result.warnings == ()
+
+
+def test_unrecognized_merged_cell_is_retained_with_warning(
+    builder: ReportTextBuilder,
+) -> None:
+    lines = [
+        *_two_column_header_lines(),
+        make_line("*WBC", 20, 160, width=80),
+        make_line("*白细胞计数", 130, 160, width=170),
+        make_line("7.77", 440, 160, width=60),
+        make_line("*10^9/L阴", 597, 160, width=230),
+    ]
+
+    result = builder.build(
+        make_page(lines, width=1900, height=500),
+        RecognitionMode.LAB_REPORT,
+    )
+
+    assert result.text == "*WBC *白细胞计数 7.77 *10^9/L阴"
+    assert [warning.code for warning in result.warnings] == ["lab_spanning_row"]
+    assert "检验表（第 1 列）第 1 行" in result.warnings[0].message
 
 
 def test_centered_group_heading_is_preserved(builder: ReportTextBuilder) -> None:

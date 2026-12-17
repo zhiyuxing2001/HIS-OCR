@@ -15,6 +15,7 @@ from tests.support.synthetic import (
     exam_report_inline_image,
     lab_report_grouped_image,
     lab_report_image,
+    lab_report_two_column_image,
     medical_record_image,
     medical_record_inline_image,
 )
@@ -124,6 +125,33 @@ def test_m3_synthetic_examples_keep_headings_and_group_labels(
         "血常规\nWBC 12*10^8/L↑\nRBC 4.5*10^12/L\n肝功能\nALT 32U/L"
     )
     assert not lab_result.warnings
+
+
+def test_two_column_borderless_lab_sample_end_to_end(
+    engine: OcrEngine,
+    project_root: Path,
+) -> None:
+    builder = ReportTextBuilder(load_report_config(project_root / "config"))
+    image = lab_report_two_column_image()
+
+    result = builder.build(
+        engine.recognize(image),
+        RecognitionMode.LAB_REPORT,
+        image=image,
+    )
+
+    assert result.text == (
+        "*WBC 白细胞计数 7.77*10^9/L↑\n"
+        "NEUT 中性粒细胞计数 3.33*10^9/L↑\n"
+        "*RBC 红细胞 4.44*10^12/L\n"
+        "*HGB 血红蛋白 111g/L\n"
+        "*HCT 红细胞压积 33.30%\n"
+        "MCV 红细胞平均体积 88.8fL\n"
+        "*PLT 血小板 222*10^9/L\n"
+        "ABO ABO血型正定型 A\n"
+        "Rh Rh血型正定型 阳性(+)"
+    )
+    assert not result.warnings
 
 
 def test_engine_requires_bundled_assets_without_fallback(tmp_path: Path) -> None:

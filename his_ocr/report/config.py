@@ -25,6 +25,7 @@ class LabColumnProfile:
     flag: tuple[str, ...]
     reference: tuple[str, ...]
     ignore: tuple[str, ...] = ()
+    name: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,6 +105,7 @@ def load_report_config(config_dir: Path) -> ReportConfig:
             ignore=_parse_optional_list(
                 parser.get("lab_columns", "ignore", fallback="")
             ),
+            name=_parse_optional_list(parser.get("lab_columns", "name", fallback="")),
         )
         lab_group_headings = _parse_optional_list(
             parser.get("lab_groups", "headings", fallback="")

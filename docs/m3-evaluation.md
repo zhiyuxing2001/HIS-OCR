@@ -25,12 +25,14 @@ Windows test package:
 | `medical_record_inline.png` | Inline colon-separated record headings |
 | `lab_report.png` | Ruled laboratory table |
 | `lab_report_grouped.png` | Printed group headings and compact results |
+| `lab_report_two_column.png` | Side-by-side borderless tables with code and name columns |
 
 Automated tests cover the same behaviors with controlled `OcrLine` fixtures,
 synthetic images, and an end-to-end OCR path. They verify character
 preservation, same-row joining, heading splitting, group headings, ignored
-columns, wrapped item rows, multi-row headers through table geometry, and the
-automatic-copy warning guard.
+columns, wrapped item rows, multi-row headers through table geometry,
+side-by-side borderless table blocks, code/name label columns, arrow flags, and
+the automatic-copy warning guard.
 
 ## Approved de-identified samples
 

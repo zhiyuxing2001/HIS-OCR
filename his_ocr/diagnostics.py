@@ -118,7 +118,15 @@ def _report_config_check(paths: AppPaths) -> Check:
 
     lab_labels = sum(
         len(getattr(config.lab_columns, role))
-        for role in ("item", "result", "unit", "flag", "reference", "ignore")
+        for role in (
+            "item",
+            "name",
+            "result",
+            "unit",
+            "flag",
+            "reference",
+            "ignore",
+        )
     )
     return Check(
         "报告配置",

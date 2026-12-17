@@ -17,6 +17,9 @@ def test_project_report_profiles_load(project_root: Path) -> None:
     assert "单位" in config.lab_columns.unit
     assert "提示" in config.lab_columns.flag
     assert "参考区间" in config.lab_columns.reference
+    assert "项目" in config.lab_columns.item
+    assert "中文名称" in config.lab_columns.name
+    assert "中文名称" not in config.lab_columns.item
     assert "序号" in config.lab_columns.ignore
     assert "血常规" in config.lab_group_headings
     assert config.low_confidence_threshold == pytest.approx(0.75)

@@ -175,6 +175,55 @@ def lab_report_grouped_image() -> np.ndarray:
     return pil_to_bgr(image)
 
 
+def lab_report_two_column_image() -> np.ndarray:
+    """Two side-by-side borderless laboratory tables with code and name columns."""
+    image = Image.new("RGB", (1900, 620), "white")
+    draw = ImageDraw.Draw(image)
+    draw.text((20, 15), "检验报告单", font=_font(30), fill="black")
+    headers = ["项目", "中文名称", "结果", "单位", "参考范围"]
+    left_xs = [20, 140, 440, 600, 760]
+    right_xs = [920, 1040, 1330, 1500, 1700]
+    for xs in (left_xs, right_xs):
+        for x, text in zip(xs, headers, strict=True):
+            draw.text((x, 75), text, font=_font(26), fill="black")
+    for y in range(55, 555, 14):
+        draw.line((890, y, 890, min(y + 7, 555)), fill=(150, 150, 150), width=1)
+
+    left_rows = [
+        ("*WBC", "白细胞计数", "7.77", "↑", "*10^9/L", "4.0-10.0"),
+        ("NEUT", "中性粒细胞计数", "3.33", "↑", "*10^9/L", "1.5-7.0"),
+        ("*RBC", "红细胞", "4.44", "", "*10^12/L", "3.5-5.5"),
+        ("*HGB", "血红蛋白", "111", "", "g/L", "110-160"),
+    ]
+    right_rows = [
+        ("*HCT", "红细胞压积", "33.30", "", "%", "30-50"),
+        ("MCV", "红细胞平均体积", "88.8", "", "fL", "80-100"),
+        ("*PLT", "血小板", "222", "", "*10^9/L", "100-300"),
+        ("ABO", "ABO血型正定型", "A", "", "", ""),
+        ("Rh", "Rh血型正定型", "阳性(+)", "", "", ""),
+    ]
+    for index, row in enumerate(left_rows):
+        y = 125 + index * 58
+        value, flag, unit, reference = row[2], row[3], row[4], row[5]
+        draw.text((left_xs[0], y), row[0], font=_font(26), fill="black")
+        draw.text((left_xs[1], y), row[1], font=_font(26), fill="black")
+        draw.text((left_xs[2], y), value, font=_font(26), fill="black")
+        if flag:
+            draw.text((left_xs[2] + 90, y), flag, font=_font(26), fill="black")
+        draw.text((left_xs[3], y), unit, font=_font(26), fill="black")
+        draw.text((left_xs[4], y), reference, font=_font(26), fill="black")
+    for index, row in enumerate(right_rows):
+        y = 125 + index * 58
+        draw.text((right_xs[0], y), row[0], font=_font(26), fill="black")
+        draw.text((right_xs[1], y), row[1], font=_font(26), fill="black")
+        draw.text((right_xs[2], y), row[2], font=_font(26), fill="black")
+        if row[3]:
+            draw.text((right_xs[2] + 90, y), row[3], font=_font(26), fill="black")
+        draw.text((right_xs[3], y), row[4], font=_font(26), fill="black")
+        draw.text((right_xs[4], y), row[5], font=_font(26), fill="black")
+    return pil_to_bgr(image)
+
+
 def simple_text_image() -> np.ndarray:
     """A short general-purpose text sample."""
     image = Image.new("RGB", (900, 360), "white")

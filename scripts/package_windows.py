@@ -100,6 +100,7 @@ def _write_samples(directory: Path) -> None:
         exam_report_inline_image,
         lab_report_grouped_image,
         lab_report_image,
+        lab_report_two_column_image,
         medical_record_image,
         medical_record_inline_image,
         simple_text_image,
@@ -111,6 +112,7 @@ def _write_samples(directory: Path) -> None:
         "exam_report_inline.png": exam_report_inline_image,
         "lab_report.png": lab_report_image,
         "lab_report_grouped.png": lab_report_grouped_image,
+        "lab_report_two_column.png": lab_report_two_column_image,
         "medical_record.png": medical_record_image,
         "medical_record_inline.png": medical_record_inline_image,
     }
@@ -134,7 +136,7 @@ def _write_usage(path: Path, version_text: str, commit: str) -> None:
 4. 展开后右上角 × 只收起回浮窗；右键 OCR 标签并选择“退出”可退出程序。
 5. 右键 OCR 标签选择“设置”，可独立勾选识别后“显示窗口”和“自动复制到剪贴板”，并调整“识别质量”中的警告保护和页面颜色、界面圆角、自动收起、完成提示音。取消“显示窗口”后，识别完成时会自动收起窗口；自动复制失败时会打开窗口提示错误。默认在存在识别提示时暂停自动复制并展开窗口供核对。设置保存在 data/settings.ini，重启后继续生效。
 6. 使用“上传”选择 samples 目录里的合成图片测试；使用“截图”或 Ctrl+Alt+Shift+O 截图；点击“开始识别”执行识别。
-7. samples 中的 exam_report_inline.png、medical_record_inline.png、lab_report_grouped.png 可用于检查行内标题拆分和检验分组标题保留。
+7. samples 中的 exam_report_inline.png、medical_record_inline.png、lab_report_grouped.png 可用于检查行内标题拆分和检验分组标题保留；lab_report_two_column.png 可用于检查无框双列检验表。
 
 【测试数据】
 samples/ 内只有合成图片，可直接用于测试。
@@ -145,7 +147,7 @@ samples/ 内只有合成图片，可直接用于测试。
 - 可执行文件未签名，Windows SmartScreen 可能显示提示。
 - 程序不会出现在 Windows 任务栏；截图选择遮罩也不会创建任务栏按钮。
 - 设置保存在 data/settings.ini；不保存历史、截图或识别结果，关闭后结果会丢失。
-- 检验报告保留已配置的分组标题，不输出表头、参考区间和序号列；无法可靠解析的行会保留原文并提示。
+- 检验报告保留已配置的分组标题，不输出表头、参考区间和序号列；支持左右并排的无框检验表和“项目+中文名称”双列。无法可靠解析的行会保留原文并提示。
 - 请保留 HIS-OCR.exe、_internal、assets、models、config、licenses 的相对位置。
 - 目标平台为 Windows 10 x64；构建环境为 GitHub Actions windows-latest。
 
