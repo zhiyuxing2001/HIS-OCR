@@ -16,6 +16,7 @@ from his_ocr.paths import AppPaths
 from his_ocr.report.types import ReportWarning
 from his_ocr.ui.hotkey import HotkeyStatus
 from his_ocr.ui.hotkey_base import NativeHotkey
+from his_ocr.ui.native.base import ScreenWindow
 from his_ocr.ui.types import OcrJob, OcrSuccess
 from his_ocr.ui.worker import OcrService
 
@@ -170,10 +171,16 @@ class FakeScreenshotOverlay(QObject):
     selected = Signal(object)
     cancelled = Signal()
 
-    def __init__(self, image: QImage, geometry: QRect) -> None:
+    def __init__(
+        self,
+        image: QImage,
+        geometry: QRect,
+        window_rects: tuple[QRect, ...] = (),
+    ) -> None:
         super().__init__()
         self.image = image
         self.geometry = geometry
+        self.window_rects = window_rects
         self.shown = 0
         self.closed = 0
 
@@ -194,6 +201,24 @@ class FakeScreenshotOverlay(QObject):
 
     def emit_cancelled(self) -> None:
         self.cancelled.emit()
+
+
+class FakeScreenWindowProvider:
+    def __init__(
+        self,
+        windows: tuple[ScreenWindow, ...] = (),
+        *,
+        error: Exception | None = None,
+    ) -> None:
+        self.windows = windows
+        self.error = error
+        self.calls: list[float] = []
+
+    def screen_windows(self, device_pixel_ratio: float) -> tuple[ScreenWindow, ...]:
+        self.calls.append(device_pixel_ratio)
+        if self.error is not None:
+            raise self.error
+        return self.windows
 
 
 class FakeEngine:

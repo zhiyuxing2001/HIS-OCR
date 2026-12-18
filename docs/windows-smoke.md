@@ -91,6 +91,10 @@ uv run python -B -m his_ocr
 - [ ] Display `smoke-lab.png` (source build) or `samples\lab_report.png` (packaged build) in another window and select `截图`, then use the `开始识别` button.
 - [ ] The main window hides, a frozen-screen selection overlay appears, and the window restores after selection or cancellation.
 - [ ] Dragging selects a region; `Esc` and right click cancel.
+- [ ] Without clicking, move the pointer over another application's window; a bright outline snaps to the whole window's edges. Click once without dragging to accept it and verify that OCR covers the full window.
+- [ ] Move between overlapping application windows; the preview follows the topmost window under the pointer. The taskbar, desktop, and HIS-OCR's own window are not offered.
+- [ ] Dragging still selects a custom region even when it starts inside a highlighted window; a click on the desktop or taskbar cancels.
+- [ ] At 100%, 125%, and 150% display scale (whichever is available), the snapped outline and resulting crop align with the window. If a second display is available, repeat with the pointer and capture on that display.
 - [ ] The OCR result appears only for the selected region.
 - [ ] A capture with a display scale of 100%, 125%, or 150% (whichever is available) produces the correct result and does not capture only part of the selection.
 - [ ] No screenshot file is created in the checkout, `data/`, or the system temporary directory.

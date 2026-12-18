@@ -19,6 +19,7 @@ from .main_window import MainWindow
 from .native.factory import (
     create_local_filesystem_policy,
     create_screen_permission_provider,
+    create_screen_window_provider,
 )
 from .prompts import Prompts
 from .screenshot import ScreenshotService
@@ -64,6 +65,10 @@ def run_gui(paths: AppPaths | None = None) -> int:
     try:
         policy = create_local_filesystem_policy()
         permission = create_screen_permission_provider()
+        try:
+            window_provider = create_screen_window_provider()
+        except Exception:  # noqa: BLE001 - window snapping is optional
+            window_provider = None
         window = MainWindow(
             settings=settings_store.load(),
             settings_store=settings_store,
@@ -74,7 +79,7 @@ def run_gui(paths: AppPaths | None = None) -> int:
             OcrWorkerService(paths),
             Prompts(),
             FilePickerService(policy),
-            ScreenshotService(permission),
+            ScreenshotService(permission, window_provider=window_provider),
             HotkeyService(window),
             ClipboardService(),
         )

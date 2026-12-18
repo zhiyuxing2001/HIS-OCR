@@ -9,13 +9,13 @@ from PySide6.QtGui import QCursor, QGuiApplication, QImage, QScreen
 from PySide6.QtWidgets import QWidget
 
 from ..input import MAX_IMAGE_PIXELS
-from .native.base import ScreenPermissionProvider
+from .native.base import ScreenPermissionProvider, ScreenWindowProvider
 from .overlay import ScreenshotOverlay
 from .qimage import crop_screen_selection, qimage_to_bgr
 
 ScreenGrabber = Callable[[object], QImage | None]
 ScreenResolver = Callable[[QWidget, bool], object | None]
-OverlayFactory = Callable[[QImage, QRect], QObject]
+OverlayFactory = Callable[[QImage, QRect, tuple[QRect, ...]], QObject]
 
 
 def _default_grab_screen(screen: object) -> QImage | None:
@@ -48,6 +48,7 @@ class ScreenshotService(QObject):
         overlay_factory: OverlayFactory = ScreenshotOverlay,
         screen_grabber: ScreenGrabber | None = None,
         screen_resolver: ScreenResolver | None = None,
+        window_provider: ScreenWindowProvider | None = None,
         hide_delay_ms: int = 120,
         parent: QObject | None = None,
     ) -> None:
@@ -56,6 +57,7 @@ class ScreenshotService(QObject):
         self._overlay_factory = overlay_factory
         self._screen_grabber = screen_grabber or _default_grab_screen
         self._screen_resolver = screen_resolver or _default_resolve_screen
+        self._window_provider = window_provider
         self._hide_delay_ms = max(0, hide_delay_ms)
 
         self._active = False
@@ -134,9 +136,10 @@ class ScreenshotService(QObject):
         self._image = image
         self._logical_size = geometry.size()
         self._device_pixel_ratio = device_pixel_ratio
+        window_rects = self._screen_window_rects(device_pixel_ratio, geometry)
 
         try:
-            overlay = self._overlay_factory(image, geometry)
+            overlay = self._overlay_factory(image, geometry, window_rects)
         except Exception as exc:  # noqa: BLE001 - overlay construction is user-facing
             self._finish(error=f"无法打开截图选择区域：{exc}")
             return
@@ -149,6 +152,40 @@ class ScreenshotService(QObject):
         overlay.show()
         overlay.raise_()
         overlay.activateWindow()
+
+    def _screen_window_rects(
+        self,
+        device_pixel_ratio: float,
+        geometry: QRect,
+    ) -> tuple[QRect, ...]:
+        provider = self._window_provider
+        if provider is None:
+            return ()
+        # Native window enumeration targets the monitor containing the pointer.
+        # Skip it if keyboard input started this capture while the pointer was
+        # on another display; free-form selection still works.
+        if not geometry.contains(QCursor.pos()):
+            return ()
+        try:
+            windows = provider.screen_windows(device_pixel_ratio)
+        except Exception:  # noqa: BLE001 - window detection is optional
+            return ()
+        screen_rect = QRect(0, 0, geometry.width(), geometry.height())
+        result: list[QRect] = []
+        for window in windows:
+            if window.width <= 0 or window.height <= 0:
+                continue
+            rectangle = QRect(
+                window.left,
+                window.top,
+                window.width,
+                window.height,
+            ).intersected(screen_rect)
+            if rectangle.width() * rectangle.height() > MAX_IMAGE_PIXELS:
+                continue
+            if rectangle.width() > 0 and rectangle.height() > 0:
+                result.append(rectangle)
+        return tuple(result)
 
     def _on_overlay_selected(self, selection: QRect) -> None:
         if not self._active:
