@@ -6,7 +6,11 @@ import sys
 import pytest
 
 from his_ocr.ui.native.base import ScreenWindow
-from his_ocr.ui.native.macos import MacScreenWindowProvider, _MacWindowRecord
+from his_ocr.ui.native.macos import (
+    MacScreenPermission,
+    MacScreenWindowProvider,
+    _MacWindowRecord,
+)
 from his_ocr.ui.native.windows import (
     WindowsScreenWindowProvider,
     _WindowRecord,
@@ -165,4 +169,6 @@ def test_windows_native_window_enumeration_runs() -> None:
 
 @pytest.mark.skipif(sys.platform != "darwin", reason="macOS-native window listing")
 def test_mac_native_window_enumeration_runs() -> None:
+    if not MacScreenPermission().is_granted():
+        pytest.skip("macOS Screen Recording permission is not granted")
     assert isinstance(MacScreenWindowProvider().screen_windows(2.0), tuple)
