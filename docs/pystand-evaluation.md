@@ -56,6 +56,18 @@ The known PyStand constraints did not block this application: it does not use
 subprocess or multiprocessing at runtime, and it does not rely on a Python
 interpreter path from `sys.executable`.
 
+## PyStand issue #21 and multiprocessing
+
+PyStand 1.1.5 does not set `sys.frozen`. On Windows, a multiprocessing child
+re-executes the entry script; without that marker, `freeze_support` cannot
+identify the child and it would start another GUI ([issue
+#21](https://github.com/skywind3000/PyStand/issues/21)). The PyStand entry now
+sets `sys.frozen` when the launcher has not set it, then calls
+`multiprocessing.freeze_support()` before importing `his_ocr`, following the
+workaround confirmed in the issue. The application currently does not use
+multiprocessing; this keeps the experimental launcher safe if a dependency or
+feature starts using it later.
+
 ## Trimming applied to the official build
 
 The same `scripts/runtime_trim.py` allowlist is applied after both launchers
@@ -70,6 +82,9 @@ create their runtime directory:
   bilinear resizing, Otsu thresholding, morphology, connected components,
   minimum-area boxes, polygon scores, and perspective crops. The runtime
   dependency is Pillow instead of `opencv-python-headless`.
+- Drop Pillow's unused compiled extras (`_avif`, `_imagingft`, `_imagingcms`,
+  `_imagingmath`, `_imagingmorph`, `_imagingtk`). The supported PNG, JPEG, BMP,
+  TIFF and WebP image types were smoke-tested without them.
 - Remove optional onnxruntime tools, quantization, transformers, datasets, and
   backend helpers.
 - Remove PySide6 distribution SBOM documents while retaining the metadata

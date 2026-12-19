@@ -9,6 +9,21 @@ import sys
 sys.dont_write_bytecode = True
 
 
+def _prepare_multiprocessing() -> None:
+    """Make multiprocessing behave as it does under a frozen launcher.
+
+    PyStand does not set ``sys.frozen`` itself, so ``freeze_support`` cannot
+    recognize child processes and each one would execute the GUI entry again.
+    This is the workaround documented in PyStand issue #21.
+    """
+
+    if not getattr(sys, "frozen", False):
+        sys.frozen = True
+    import multiprocessing
+
+    multiprocessing.freeze_support()
+
+
 def _write_startup_error() -> None:
     """Leave a readable traceback instead of a blocking message box."""
 
@@ -28,6 +43,7 @@ def _write_startup_error() -> None:
 
 
 if __name__ == "__main__":
+    _prepare_multiprocessing()
     try:
         from his_ocr.__main__ import main
 

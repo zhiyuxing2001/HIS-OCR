@@ -153,7 +153,7 @@ After the test matrix passes, a `Windows x64 test package` job on the main branc
 
 The package contains `HIS-OCR.exe`, its `_internal` runtime, `assets/`, `models/`, `config/`, `licenses/`, `samples/` with synthetic report images (including inline-heading, grouped-laboratory, and two-column borderless laboratory samples for M3), `使用说明.txt`, `BUILD-INFO.txt`, and the smoke checklist. Keep the folder structure intact. The executable is windowed; the workflow runs frozen self-check and OCR command paths before uploading. The artifact is retained for 30 days and is a test build, not Windows 10 acceptance.
 
-The OCR image operations use Pillow and NumPy instead of OpenCV. The build also trims unused Qt modules/plugins and optional onnxruntime extras after PyInstaller has collected the runtime. The PyStand launcher was evaluated as an alternative and did not beat the trimmed PyInstaller package; measurements and the decision are recorded in [`docs/pystand-evaluation.md`](docs/pystand-evaluation.md).
+The OCR image operations use Pillow and NumPy instead of OpenCV. The build also trims unused Qt modules/plugins, unused Pillow codecs, and optional onnxruntime extras after PyInstaller has collected the runtime. The PyStand launcher was evaluated as an alternative and did not beat the trimmed PyInstaller package; measurements and the decision are recorded in [`docs/pystand-evaluation.md`](docs/pystand-evaluation.md).
 
 ## Repository layout
 

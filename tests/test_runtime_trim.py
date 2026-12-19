@@ -46,6 +46,12 @@ def test_runtime_trim_keeps_the_qt_allowlist_and_removes_optional_content(
     _touch(site_packages / "onnxruntime" / "capi" / "onnxruntime.dll")
     _touch(site_packages / "onnxruntime" / "tools" / "tool.py")
     _touch(site_packages / "shiboken6" / "shiboken6.abi3.dll")
+    _touch(site_packages / "PIL" / "_imaging.cp313-win_amd64.pyd")
+    _touch(site_packages / "PIL" / "_webp.cp313-win_amd64.pyd")
+    _touch(site_packages / "PIL" / "_avif.cp313-win_amd64.pyd")
+    _touch(site_packages / "PIL" / "_imagingft.cp313-win_amd64.pyd")
+    _touch(site_packages / "PIL" / "_avif.pyi")
+    _touch(site_packages / "PIL" / "Image.py")
     _touch(
         site_packages / "pyside6_essentials-6.12.1.dist-info" / "sboms" / "x.spdx.json"
     )
@@ -66,6 +72,12 @@ def test_runtime_trim_keeps_the_qt_allowlist_and_removes_optional_content(
     assert (site_packages / "onnxruntime" / "capi" / "onnxruntime.dll").is_file()
     assert not (site_packages / "onnxruntime" / "tools").exists()
     assert (site_packages / "shiboken6" / "shiboken6.abi3.dll").is_file()
+    assert (site_packages / "PIL" / "_imaging.cp313-win_amd64.pyd").is_file()
+    assert (site_packages / "PIL" / "_webp.cp313-win_amd64.pyd").is_file()
+    assert (site_packages / "PIL" / "Image.py").is_file()
+    assert not (site_packages / "PIL" / "_avif.cp313-win_amd64.pyd").exists()
+    assert not (site_packages / "PIL" / "_imagingft.cp313-win_amd64.pyd").exists()
+    assert not (site_packages / "PIL" / "_avif.pyi").exists()
     assert not (
         site_packages / "pyside6_essentials-6.12.1.dist-info" / "sboms"
     ).exists()
