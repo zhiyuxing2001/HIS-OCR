@@ -15,25 +15,29 @@ allowlist to the staged runtime reduces the official package from 316.5 MiB to
 the GitHub artifact (18.5%). All automated checks passed after the trim.
 
 Continuing the size work then replaced the OpenCV runtime operations with
-Pillow and NumPy. The final official package is 188.4 MiB uncompressed (192
-files) and 97,306,525 bytes for the GitHub artifact: a 40.5% uncompressed and
-33.2% artifact reduction from the original 316.5 MiB / 145,759,407 bytes.
+Pillow and NumPy and removed unused Pillow codecs. The final official package
+is 178.4 MiB uncompressed (188 files) and about 87.5 MB for the GitHub
+artifact: a 43.6% uncompressed and 40.0% artifact reduction from the original
+316.5 MiB / 145,759,407 bytes.
 
 ## Measurements
 
 These are the same source tree and Windows runner. Uncompressed sizes are the
 sum of file bytes reported by `scripts/package_size_report.py`.
 
-| Build | Uncompressed | Files | GitHub artifact (UI display) |
+| Build | Uncompressed | Files | GitHub artifact |
 |---|---:|---:|---:|
-| PyInstaller, before trim | 316.5 MiB | 343 | 139.0 MiB (145,759,407 bytes) |
-| PyStand, full site-packages | 479.3 MiB | 4,345 | 194.1 MiB (203,521,705 bytes) |
-| PyStand, trimmed | 268.8 MiB | 1,570 | 117.9 MiB (123,667,069 bytes) |
-| PyInstaller, dependency trim | 250.3 MiB | 213 | 113.3 MiB (118,819,059 bytes) |
-| PyInstaller, final (OpenCV removed) | 188.4 MiB | 192 | 92.8 MiB (97,306,525 bytes) |
+| PyInstaller, before trim | 316.5 MiB | 343 | 145,759,407 bytes |
+| PyStand, full site-packages | 479.3 MiB | 4,345 | 203,521,705 bytes |
+| PyStand, trimmed | 268.8 MiB | 1,570 | 123,667,069 bytes |
+| PyInstaller, dependency trim | 250.3 MiB | 213 | 118,819,059 bytes |
+| PyInstaller, after OpenCV removal | 188.4 MiB | 192 | 97,306,525 bytes |
+| PyInstaller, after Pillow trim (final) | 178.4 MiB | 188 | 87.5 MB (GitHub display) |
 
-The trimmed PyStand build is 18.5 MiB larger than the trimmed PyInstaller
-build. The proposed migration gate of at least a 25% reduction was not met.
+At that same dependency set, before OpenCV removal, the trimmed PyStand build
+was 18.5 MiB larger than the trimmed PyInstaller build, so the migration gate
+of at least a 25% reduction was not met. The later non-PyStand trims met the
+reduction target while keeping PyInstaller.
 
 ## What was tested
 
@@ -94,10 +98,9 @@ create their runtime directory:
 
 The largest remaining files are the two onnxruntime binaries (44.0 MiB), the
 two OCR models (29.7 MiB), NumPy's OpenBLAS library (19.6 MiB), the Qt runtime
-DLLs (about 26 MiB), and Pillow's AVIF extension (7.5 MiB). Pillow's unused
-image-format plugins are the next small candidate. Model quantization, font
-subsetting and UPX-style binary packing were not used because of accuracy,
-text-coverage, antivirus, or signability risk.
+DLLs (about 26 MiB), and Python's OpenSSL DLL (6.6 MiB). Model quantization,
+font subsetting and UPX-style binary packing were not used because of
+accuracy, text-coverage, antivirus, or signability risk.
 
 ## Manual acceptance still required
 

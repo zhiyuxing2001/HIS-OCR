@@ -27,3 +27,12 @@ def test_pystand_root_uses_launcher_home(monkeypatch, tmp_path: Path) -> None:
     monkeypatch.delattr(sys, "frozen", raising=False)
 
     assert resolve_app_root() == tmp_path.resolve()
+
+
+def test_pystand_home_keeps_precedence_when_frozen_is_true(
+    monkeypatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(sys, "PYSTAND_HOME", str(tmp_path), raising=False)
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+
+    assert resolve_app_root() == tmp_path.resolve()
