@@ -32,7 +32,6 @@ RUNTIME_DISTRIBUTIONS = (
     "onnxruntime",
     "numpy",
     "opencv-python-headless",
-    "shapely",
     "pyclipper",
 )
 

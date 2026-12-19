@@ -106,7 +106,6 @@ dependencies = [
     { name = "opencv-python-headless" },
     { name = "pyclipper" },
     { name = "pyside6-essentials" },
-    { name = "shapely" },
 ]
 
 [package.dev-dependencies]
@@ -128,7 +127,6 @@ requires-dist = [
     { name = "opencv-python-headless", specifier = ">=4.11,<5" },
     { name = "pyclipper", specifier = ">=1.3,<2" },
     { name = "pyside6-essentials", specifier = ">=6.12,<6.13" },
-    { name = "shapely", specifier = ">=2.1,<3" },
 ]
 
 [package.metadata.requires-dev]

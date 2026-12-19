@@ -30,7 +30,6 @@ ALLOWED_THIRD_PARTY_MODULES = {
     "numpy",
     "onnxruntime",
     "pyclipper",
-    "shapely",
 }
 
 

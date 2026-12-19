@@ -20,7 +20,6 @@ RUNTIME_DISTRIBUTIONS = (
     "onnxruntime",
     "numpy",
     "opencv-python-headless",
-    "shapely",
     "pyclipper",
 )
 RUNTIME_IMPORTS = (
@@ -29,7 +28,6 @@ RUNTIME_IMPORTS = (
     "onnxruntime",
     "cv2",
     "numpy",
-    "shapely",
     "pyclipper",
 )
 

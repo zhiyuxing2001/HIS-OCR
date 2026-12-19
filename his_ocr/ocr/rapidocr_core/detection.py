@@ -12,7 +12,6 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 import pyclipper
-from shapely.geometry import Polygon
 
 from .onnx_session import OnnxCpuSession
 
@@ -252,8 +251,14 @@ class DBPostProcess:
 
     def unclip(self, box: np.ndarray) -> np.ndarray:
         unclip_ratio = self.unclip_ratio
-        poly = Polygon(box)
-        distance = poly.area * unclip_ratio / poly.length
+        points = np.asarray(box, dtype=np.float64)
+        next_points = np.roll(points, -1, axis=0)
+        area = 0.5 * abs(
+            np.dot(points[:, 0], next_points[:, 1])
+            - np.dot(points[:, 1], next_points[:, 0])
+        )
+        perimeter = float(np.linalg.norm(next_points - points, axis=1).sum())
+        distance = area * unclip_ratio / perimeter
         offset = pyclipper.PyclipperOffset()
         offset.AddPath(box, pyclipper.JT_ROUND, pyclipper.ET_CLOSEDPOLYGON)
         expanded = np.array(offset.Execute(distance)).reshape((-1, 1, 2))
