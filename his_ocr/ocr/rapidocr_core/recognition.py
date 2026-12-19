@@ -11,9 +11,9 @@ import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-import cv2
 import numpy as np
 
+from ...imaging import resize_bilinear
 from .onnx_session import OnnxCpuSession
 
 
@@ -120,7 +120,7 @@ class LineRecognizer:
         height, width = crop.shape[:2]
         ratio = width / float(height)
         resized_width = min(max_width, max(1, math.ceil(target_height * ratio)))
-        resized = cv2.resize(crop, (resized_width, target_height))
+        resized = resize_bilinear(crop, resized_width, target_height)
         resized = resized.astype(np.float32).transpose((2, 0, 1)) / 255.0
         resized -= 0.5
         resized /= 0.5

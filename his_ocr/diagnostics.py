@@ -19,14 +19,14 @@ RUNTIME_DISTRIBUTIONS = (
     "PySide6-Essentials",
     "onnxruntime",
     "numpy",
-    "opencv-python-headless",
+    "Pillow",
     "pyclipper",
 )
 RUNTIME_IMPORTS = (
     "PySide6.QtCore",
     "PySide6.QtWidgets",
     "onnxruntime",
-    "cv2",
+    "PIL",
     "numpy",
     "pyclipper",
 )

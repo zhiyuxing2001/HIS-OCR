@@ -25,8 +25,8 @@ FORBIDDEN_IMPORTED_NAMES = {
     "QStorageInfo",
 }
 ALLOWED_THIRD_PARTY_MODULES = {
+    "PIL",
     "PySide6",
-    "cv2",
     "numpy",
     "onnxruntime",
     "pyclipper",

@@ -5,8 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from itertools import pairwise
 
-import cv2
 import numpy as np
+
+from ..imaging import bgr_to_gray, binary_inverse, morph_open, otsu_threshold
 
 _MIN_BAND_SIZE = 8.0
 _RULE_MERGE_DISTANCE = 3.0
@@ -74,9 +75,9 @@ def _to_gray(image: np.ndarray) -> np.ndarray | None:
     if image.ndim == 2:
         return image
     if image.ndim == 3 and image.shape[2] == 3:
-        return cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+        return bgr_to_gray(image)
     if image.ndim == 3 and image.shape[2] == 4:
-        return cv2.cvtColor(image, cv2.COLOR_BGRA2GRAY)
+        return bgr_to_gray(image)
     return None
 
 
@@ -93,35 +94,13 @@ def detect_table_grid(image: np.ndarray | None) -> LabTableGrid | None:
     if height < 48 or width < 80:
         return None
 
-    otsu_threshold, _ = cv2.threshold(
-        gray,
-        0,
-        255,
-        cv2.THRESH_BINARY_INV | cv2.THRESH_OTSU,
-    )
-    threshold_value = otsu_threshold
+    threshold_value = otsu_threshold(gray)
     if float(np.median(gray)) > 220.0:
         threshold_value = max(threshold_value, 200.0)
-    _, binary = cv2.threshold(
-        gray,
-        threshold_value,
-        255,
-        cv2.THRESH_BINARY_INV,
-    )
+    binary = binary_inverse(gray, threshold_value)
     horizontal_size = max(16, width // 20)
     vertical_size = max(16, height // 20)
-    horizontal_kernel = np.ones((1, horizontal_size), dtype=np.uint8)
-    vertical_kernel = np.ones((vertical_size, 1), dtype=np.uint8)
-    horizontal = cv2.morphologyEx(
-        binary,
-        cv2.MORPH_OPEN,
-        horizontal_kernel,
-    )
-    vertical = cv2.morphologyEx(
-        binary,
-        cv2.MORPH_OPEN,
-        vertical_kernel,
-    )
+    horizontal, vertical = morph_open(binary, horizontal_size, vertical_size)
 
     horizontal_positions = _find_rule_positions(np.count_nonzero(horizontal, axis=1))
     vertical_positions = _find_rule_positions(np.count_nonzero(vertical, axis=0))

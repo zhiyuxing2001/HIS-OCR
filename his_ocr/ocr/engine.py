@@ -5,7 +5,6 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-import cv2
 import numpy as np
 
 from ..assets import AssetManifestError, AssetRepository, AssetSpec
@@ -146,11 +145,11 @@ def _validate_image(image_bgr: np.ndarray) -> np.ndarray:
     if image_bgr.dtype != np.uint8:
         raise OcrEngineError("OCR input must have dtype uint8")
     if image_bgr.ndim == 2:
-        image = cv2.cvtColor(image_bgr, cv2.COLOR_GRAY2BGR)
+        image = np.repeat(image_bgr[:, :, np.newaxis], 3, axis=2)
     elif image_bgr.ndim == 3 and image_bgr.shape[2] == 3:
         image = image_bgr
     elif image_bgr.ndim == 3 and image_bgr.shape[2] == 4:
-        image = cv2.cvtColor(image_bgr, cv2.COLOR_BGRA2BGR)
+        image = image_bgr[:, :, :3]
     else:
         raise OcrEngineError("OCR input must be an 8-bit grayscale, BGR, or BGRA image")
     if image.shape[0] == 0 or image.shape[1] == 0:

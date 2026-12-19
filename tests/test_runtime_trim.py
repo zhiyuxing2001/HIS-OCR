@@ -43,10 +43,6 @@ def test_runtime_trim_keeps_the_qt_allowlist_and_removes_optional_content(
     _touch(pyside / "translations" / "qt_ja.qm")
     _touch(pyside / "resources" / "icudtl.dat")
 
-    cv2_dir = site_packages / "cv2"
-    _touch(cv2_dir / "cv2.pyd")
-    _touch(cv2_dir / "opencv_videoio_ffmpeg4140_64.dll")
-    _touch(cv2_dir / "data" / "haarcascade.xml")
     _touch(site_packages / "onnxruntime" / "capi" / "onnxruntime.dll")
     _touch(site_packages / "onnxruntime" / "tools" / "tool.py")
     _touch(site_packages / "shiboken6" / "shiboken6.abi3.dll")
@@ -67,9 +63,6 @@ def test_runtime_trim_keeps_the_qt_allowlist_and_removes_optional_content(
     assert not (pyside / "plugins" / "imageformats").exists()
     assert not (pyside / "translations" / "qt_ja.qm").exists()
     assert not (pyside / "resources").exists()
-    assert (cv2_dir / "cv2.pyd").is_file()
-    assert not (cv2_dir / "opencv_videoio_ffmpeg4140_64.dll").exists()
-    assert not (cv2_dir / "data").exists()
     assert (site_packages / "onnxruntime" / "capi" / "onnxruntime.dll").is_file()
     assert not (site_packages / "onnxruntime" / "tools").exists()
     assert (site_packages / "shiboken6" / "shiboken6.abi3.dll").is_file()

@@ -6,8 +6,10 @@ this runtime. See licenses/rapidocr/LICENSE.
 
 from __future__ import annotations
 
-import cv2
 import numpy as np
+from PIL import Image
+
+from ...imaging import perspective_coefficients
 
 
 def get_rotate_crop_image(image: np.ndarray, points: np.ndarray) -> np.ndarray:
@@ -39,13 +41,21 @@ def get_rotate_crop_image(image: np.ndarray, points: np.ndarray) -> np.ndarray:
         ],
         dtype=np.float32,
     )
-    transform = cv2.getPerspectiveTransform(points.astype(np.float32), destination)
-    crop = cv2.warpPerspective(
-        image,
-        transform,
-        (crop_width, crop_height),
-        borderMode=cv2.BORDER_REPLICATE,
-        flags=cv2.INTER_CUBIC,
+    padding = 4
+    padded = np.pad(
+        image, ((padding, padding), (padding, padding), (0, 0)), mode="edge"
+    )
+    coefficients = perspective_coefficients(
+        destination,
+        np.asarray(points, dtype=np.float64) + padding,
+    )
+    crop = np.asarray(
+        Image.fromarray(padded).transform(
+            (crop_width, crop_height),
+            Image.Transform.PERSPECTIVE,
+            coefficients,
+            Image.Resampling.BICUBIC,
+        )
     )
     if crop_height / crop_width >= 1.5:
         crop = np.rot90(crop)

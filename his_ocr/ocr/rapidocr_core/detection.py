@@ -9,10 +9,16 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-import cv2
 import numpy as np
 import pyclipper
 
+from ...imaging import (
+    connected_components,
+    dilate_binary_2x2,
+    minimum_area_rectangle,
+    polygon_mean,
+    resize_bilinear,
+)
 from .onnx_session import OnnxCpuSession
 
 
@@ -93,7 +99,7 @@ class DetPreProcess:
         try:
             if int(resize_w) <= 0 or int(resize_h) <= 0:
                 return None
-            img = cv2.resize(img, (int(resize_w), int(resize_h)))
+            img = resize_bilinear(img, int(resize_w), int(resize_h))
         except Exception as exc:
             raise ResizeImgError from exc
 
@@ -123,9 +129,7 @@ class DBPostProcess:
         self.min_size = 3
         self.score_mode = score_mode
 
-        self.dilation_kernel = None
-        if use_dilation:
-            self.dilation_kernel = np.array([[1, 1], [1, 1]])
+        self.use_dilation = use_dilation
 
     def __call__(
         self, pred: np.ndarray, ori_shape: tuple[int, int]
@@ -135,10 +139,8 @@ class DBPostProcess:
         segmentation = pred > self.thresh
 
         mask = segmentation[0]
-        if self.dilation_kernel is not None:
-            mask = cv2.dilate(
-                np.array(segmentation[0]).astype(np.uint8), self.dilation_kernel
-            )
+        if self.use_dilation:
+            mask = dilate_binary_2x2(mask)
         boxes, scores = self.boxes_from_bitmap(pred[0], mask, src_w, src_h)
         boxes, scores = self.filter_det_res(boxes, scores, src_h, src_w)
         return boxes, scores
@@ -153,14 +155,7 @@ class DBPostProcess:
 
         height, width = bitmap.shape
 
-        outs = cv2.findContours(
-            (bitmap * 255).astype(np.uint8), cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE
-        )
-        if len(outs) == 3:
-            _, contours, _ = outs[0], outs[1], outs[2]
-        elif len(outs) == 2:
-            contours, _ = outs[0], outs[1]
-
+        contours = connected_components(bitmap)
         num_contours = min(len(contours), self.max_candidates)
 
         boxes, scores = [], []
@@ -192,8 +187,8 @@ class DBPostProcess:
         return np.array(boxes, dtype=np.int32), scores
 
     def get_mini_boxes(self, contour: np.ndarray) -> tuple[np.ndarray, float]:
-        bounding_box = cv2.minAreaRect(contour)
-        points = sorted(cv2.boxPoints(bounding_box), key=lambda x: x[0])
+        corners, sside = minimum_area_rectangle(contour)
+        points = sorted(corners, key=lambda x: x[0])
 
         index_1, index_2, index_3, index_4 = 0, 1, 2, 3
         if points[1][1] > points[0][1]:
@@ -213,41 +208,15 @@ class DBPostProcess:
         box = np.array(
             [points[index_1], points[index_2], points[index_3], points[index_4]]
         )
-        return box, min(bounding_box[1])
+        return box, sside
 
     @staticmethod
     def box_score_fast(bitmap: np.ndarray, _box: np.ndarray) -> float:
-        h, w = bitmap.shape[:2]
-        box = _box.copy()
-        xmin = np.clip(np.floor(box[:, 0].min()).astype(np.int32), 0, w - 1)
-        xmax = np.clip(np.ceil(box[:, 0].max()).astype(np.int32), 0, w - 1)
-        ymin = np.clip(np.floor(box[:, 1].min()).astype(np.int32), 0, h - 1)
-        ymax = np.clip(np.ceil(box[:, 1].max()).astype(np.int32), 0, h - 1)
-
-        mask = np.zeros((ymax - ymin + 1, xmax - xmin + 1), dtype=np.uint8)
-        box[:, 0] = box[:, 0] - xmin
-        box[:, 1] = box[:, 1] - ymin
-        cv2.fillPoly(mask, box.reshape(1, -1, 2).astype(np.int32), 1)
-        return cv2.mean(bitmap[ymin : ymax + 1, xmin : xmax + 1], mask)[0]
+        return polygon_mean(bitmap, _box)
 
     def box_score_slow(self, bitmap: np.ndarray, contour: np.ndarray) -> float:
         """use polyon mean score as the mean score"""
-        h, w = bitmap.shape[:2]
-        contour = contour.copy()
-        contour = np.reshape(contour, (-1, 2))
-
-        xmin = np.clip(np.min(contour[:, 0]), 0, w - 1)
-        xmax = np.clip(np.max(contour[:, 0]), 0, w - 1)
-        ymin = np.clip(np.min(contour[:, 1]), 0, h - 1)
-        ymax = np.clip(np.max(contour[:, 1]), 0, h - 1)
-
-        mask = np.zeros((ymax - ymin + 1, xmax - xmin + 1), dtype=np.uint8)
-
-        contour[:, 0] = contour[:, 0] - xmin
-        contour[:, 1] = contour[:, 1] - ymin
-
-        cv2.fillPoly(mask, contour.reshape(1, -1, 2).astype(np.int32), 1)
-        return cv2.mean(bitmap[ymin : ymax + 1, xmin : xmax + 1], mask)[0]
+        return polygon_mean(bitmap, contour)
 
     def unclip(self, box: np.ndarray) -> np.ndarray:
         unclip_ratio = self.unclip_ratio

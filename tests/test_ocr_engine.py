@@ -179,6 +179,7 @@ def test_local_core_matches_upstream_rapidocr_on_upright_image(
     engine: OcrEngine,
     project_root: Path,
 ) -> None:
+    pytest.importorskip("cv2")
     rapidocr = pytest.importorskip("rapidocr")
 
     repository = AssetRepository.load(AppPaths(project_root))

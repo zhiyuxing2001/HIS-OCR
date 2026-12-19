@@ -162,7 +162,8 @@ def _write_build_info(path: Path, version_text: str, commit: str) -> None:
         f"Python: {PYTHON_VERSION} embeddable x64 (python.org)",
         f"Launcher: PyStand {PYSTAND_VERSION} x64 GUI",
         "Package source: runtime dependencies from the frozen uv lock",
-        "Trimmed: PySide6 allowlist, OpenCV video codec/data, onnxruntime extras",
+        "Runtime: Pillow for image decoding and NumPy image operations (no OpenCV)",
+        "Trimmed: PySide6 allowlist and onnxruntime extras",
         "Target: Windows 10 x64 test package (manual acceptance pending)",
     ]
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")

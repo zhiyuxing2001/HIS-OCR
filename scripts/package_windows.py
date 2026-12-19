@@ -31,7 +31,7 @@ RUNTIME_DISTRIBUTIONS = (
     "PySide6-Essentials",
     "onnxruntime",
     "numpy",
-    "opencv-python-headless",
+    "Pillow",
     "pyclipper",
 )
 
@@ -179,7 +179,8 @@ def _write_build_info(path: Path, version_text: str, commit: str) -> None:
         f"Built at: {built_at}",
         f"Python: {sys.version.split()[0]}",
         f"PyInstaller: {pyinstaller_version}",
-        "Trimmed: unused PySide6 modules/plugins, OpenCV video/data assets, onnxruntime extras",
+        "Runtime: Pillow for image decoding and NumPy image operations (no OpenCV)",
+        "Trimmed: unused PySide6 modules/plugins and optional onnxruntime extras",
         "Target: Windows 10 x64 test package (manual acceptance pending)",
     ]
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")

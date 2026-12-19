@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import cv2
 import numpy as np
+
+from ..imaging import decode_bgr
 
 SUPPORTED_IMAGE_SUFFIXES = frozenset(
     {".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".webp"}
@@ -45,7 +46,7 @@ def load_image_file(
     except OSError as exc:
         raise ImageFileError(f"无法读取图片文件: {exc}") from exc
 
-    image = cv2.imdecode(np.frombuffer(data, dtype=np.uint8), cv2.IMREAD_COLOR)
+    image = decode_bgr(data)
     if image is None:
         raise ImageFileError("无法解码图片，文件可能已损坏或格式不受支持。")
 

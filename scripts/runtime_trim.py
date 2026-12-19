@@ -72,13 +72,6 @@ def _prune_pyside6(site_packages: Path) -> None:
         _remove(child)
 
 
-def _prune_opencv(site_packages: Path) -> None:
-    cv2_dir = site_packages / "cv2"
-    _remove(cv2_dir / "data")
-    for dll in cv2_dir.glob("opencv_videoio_ffmpeg*.dll"):
-        _remove(dll)
-
-
 def _prune_onnxruntime(site_packages: Path) -> None:
     onnx_dir = site_packages / "onnxruntime"
     for name in ("backend", "datasets", "quantization", "tools", "transformers"):
@@ -94,6 +87,5 @@ def trim_site_packages(site_packages: Path) -> None:
     """Remove modules and assets that are not used by the desktop preview."""
 
     _prune_pyside6(site_packages)
-    _prune_opencv(site_packages)
     _prune_onnxruntime(site_packages)
     _prune_metadata(site_packages)
