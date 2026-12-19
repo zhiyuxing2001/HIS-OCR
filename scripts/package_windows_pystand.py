@@ -23,6 +23,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from package_windows import _commit_id, _write_samples, _write_usage
+from pystand_trim import trim_site_packages
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
@@ -161,6 +162,7 @@ def _write_build_info(path: Path, version_text: str, commit: str) -> None:
         f"Python: {PYTHON_VERSION} embeddable x64 (python.org)",
         f"Launcher: PyStand {PYSTAND_VERSION} x64 GUI",
         "Package source: runtime dependencies from the frozen uv lock",
+        "Trimmed: PySide6 allowlist, OpenCV video codec/data, onnxruntime extras",
         "Target: Windows 10 x64 test package (manual acceptance pending)",
     ]
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -180,6 +182,7 @@ def _stage(version_text: str, commit: str) -> None:
         (OUTPUT / f"{APP_NAME}.exe").write_bytes(bundle.read(PYSTAND_MEMBER))
 
     _install_runtime_dependencies()
+    trim_site_packages(OUTPUT / "site-packages")
     _copy_application()
     _write_usage(
         OUTPUT / "使用说明.txt",
