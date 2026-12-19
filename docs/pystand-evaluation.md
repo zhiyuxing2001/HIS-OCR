@@ -11,8 +11,8 @@ below.
 
 The experiment did find a useful independent improvement: applying a small
 allowlist to the staged runtime reduces the official package from 316.5 MiB to
-250.3 MiB uncompressed and from 139.0 MiB to about 113 MiB for the GitHub
-artifact. All automated checks passed after the trim.
+250.3 MiB uncompressed (20.9%) and from 145,759,407 to 118,819,059 bytes for
+the GitHub artifact (18.5%). All automated checks passed after the trim.
 
 ## Measurements
 
@@ -23,8 +23,8 @@ sum of file bytes reported by `scripts/package_size_report.py`.
 |---|---:|---:|---:|
 | PyInstaller, before trim | 316.5 MiB | 343 | 139.0 MiB (145,759,407 bytes) |
 | PyStand, full site-packages | 479.3 MiB | 4,345 | 194.1 MiB (203,521,705 bytes) |
-| PyStand, trimmed | 268.8 MiB | 1,570 | 118 MB (rounded by GitHub UI) |
-| PyInstaller, trimmed | 250.3 MiB | 213 | 113 MB (rounded by GitHub UI) |
+| PyStand, trimmed | 268.8 MiB | 1,570 | 117.9 MiB (123,667,069 bytes) |
+| PyInstaller, trimmed | 250.3 MiB | 213 | 113.3 MiB (118,819,059 bytes) |
 
 The trimmed PyStand build is 18.5 MiB larger than the trimmed PyInstaller
 build. The proposed migration gate of at least a 25% reduction was not met.
