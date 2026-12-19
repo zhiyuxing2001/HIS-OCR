@@ -123,7 +123,13 @@ def _write_samples(directory: Path) -> None:
         Image.fromarray(rgb).save(directory / name, format="PNG")
 
 
-def _write_usage(path: Path, version_text: str, commit: str) -> None:
+def _write_usage(
+    path: Path,
+    version_text: str,
+    commit: str,
+    *,
+    runtime_layout: str = "_internal、assets、models、config、licenses",
+) -> None:
     text = f"""HIS-OCR Windows 测试包
 
 版本：{version_text}
@@ -149,7 +155,7 @@ samples/ 内只有合成图片，可直接用于测试。
 - 设置保存在 data/settings.ini；不保存历史、截图或识别结果，关闭后结果会丢失。
 - 窗口吸附只识别普通顶层窗口，不包含桌面、任务栏或本程序自身窗口；没有检测到窗口时仍可拖动框选。
 - 检验报告保留已配置的分组标题，不输出表头、参考区间和序号列；支持左右并排的无框检验表和“项目+中文名称”双列。无法可靠解析的行会保留原文并提示。
-- 请保留 HIS-OCR.exe、_internal、assets、models、config、licenses 的相对位置。
+- 请保留 HIS-OCR.exe、{runtime_layout} 的相对位置。
 - 目标平台为 Windows 10 x64；构建环境为 GitHub Actions windows-latest。
 
 【反馈】

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 from his_ocr.paths import AppPaths, resolve_app_root
@@ -19,3 +20,10 @@ def test_portable_paths_are_under_root(project_root: Path) -> None:
     assert paths.licenses_dir == project_root / "licenses"
     assert paths.data_dir == project_root / "data"
     assert paths.settings_path == project_root / "data" / "settings.ini"
+
+
+def test_pystand_root_uses_launcher_home(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(sys, "PYSTAND_HOME", str(tmp_path), raising=False)
+    monkeypatch.delattr(sys, "frozen", raising=False)
+
+    assert resolve_app_root() == tmp_path.resolve()

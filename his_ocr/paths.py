@@ -11,10 +11,15 @@ from typing import Self
 def resolve_app_root() -> Path:
     """Return the folder that plays the role of the portable application root.
 
-    In a frozen build this is the directory containing ``HIS-OCR.exe``. During
-    development it is the repository root, so the source tree mirrors the
-    portable layout without writing to the user's home directory.
+    In a frozen build this is the directory containing ``HIS-OCR.exe``. A
+    PyStand package uses the launcher-provided home because PyStand does not
+    set ``sys.frozen`` and its ``sys.executable`` is the native launcher.
+    During development it is the repository root, so the source tree mirrors
+    the portable layout without writing to the user's home directory.
     """
+    pystand_home = getattr(sys, "PYSTAND_HOME", None)
+    if pystand_home:
+        return Path(pystand_home).resolve()
     if getattr(sys, "frozen", False):
         return Path(sys.executable).resolve().parent
     return Path(__file__).resolve().parent.parent
