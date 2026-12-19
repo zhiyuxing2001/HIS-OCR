@@ -126,6 +126,21 @@ jobs:
             if (-not $proc.HasExited) { Stop-Process -Id $proc.Id -Force }
           }
 
+      - name: Smoke-test packaged Windows platform startup
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $package = (Resolve-Path "dist\HIS-OCR").Path
+          $exe = Join-Path $package "HIS-OCR.exe"
+          $env:QT_QPA_PLATFORM = "windows"
+          $proc = Start-Process -FilePath $exe -WorkingDirectory $package -PassThru
+          try {
+            Start-Sleep -Seconds 10
+            if ($proc.HasExited) { throw "Packaged Windows-platform GUI exited early with code $($proc.ExitCode)" }
+          } finally {
+            if (-not $proc.HasExited) { Stop-Process -Id $proc.Id -Force }
+          }
+
       - name: Write package summary
         shell: pwsh
         run: |
@@ -138,89 +153,5 @@ jobs:
         with:
           name: HIS-OCR-windows-x64-test-${{ github.run_number }}
           path: dist/HIS-OCR
-          if-no-files-found: error
-          retention-days: 30
-
-  package-windows-pystand:
-    name: PyStand Windows package (experimental)
-    runs-on: windows-latest
-    needs: test
-    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
-    env:
-      ORT_DISABLE_TELEMETRY: "1"
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v6
-
-      - name: Set up uv
-        uses: astral-sh/setup-uv@v7
-        with:
-          enable-cache: true
-          cache-dependency-glob: uv.lock
-
-      - name: Install Python
-        run: uv python install 3.13
-
-      - name: Install packaging dependencies
-        run: uv sync --frozen --all-groups
-
-      - name: Build experimental PyStand package
-        run: uv run --frozen --all-groups python scripts/package_windows_pystand.py
-
-      - name: Report PyStand package size
-        run: uv run --frozen python scripts/package_size_report.py dist/HIS-OCR-PyStand --label PyStand
-
-      - name: Smoke-test packaged PyStand CLI and GUI
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          $package = (Resolve-Path "dist\HIS-OCR-PyStand").Path
-          $exe = Join-Path $package "HIS-OCR.exe"
-          $errorFile = Join-Path $package "data\startup-error.txt"
-
-          function Invoke-PyStandCheck {
-            param([string[]]$Arguments, [string]$Label)
-            $proc = Start-Process -FilePath $exe -ArgumentList $Arguments -WorkingDirectory $package -PassThru
-            if (-not $proc.WaitForExit(180000)) {
-              Stop-Process -Id $proc.Id -Force
-              Write-Host "::error title=PyStand $Label timed out::The process did not exit within 180 seconds."
-              throw "PyStand $Label timed out."
-            }
-            $proc.WaitForExit()
-            if ($proc.ExitCode -ne 0) {
-              $detail = if (Test-Path $errorFile) { (Get-Content $errorFile -Raw) -replace "`r?`n", " | " } else { "No startup-error.txt" }
-              Write-Host "::error title=PyStand $Label failed::exit $($proc.ExitCode): $detail"
-              throw "PyStand $Label failed with exit code $($proc.ExitCode)."
-            }
-          }
-
-          Invoke-PyStandCheck -Arguments @("--self-check") -Label "self-check"
-          Invoke-PyStandCheck -Arguments @("--ocr-file", "samples\lab_report.png", "--mode", "lab_report") -Label "lab OCR"
-          Invoke-PyStandCheck -Arguments @("--ocr-file", "samples\lab_report_grouped.png", "--mode", "lab_report") -Label "grouped-lab OCR"
-          Invoke-PyStandCheck -Arguments @("--ocr-file", "samples\exam_report_inline.png", "--mode", "exam_report") -Label "inline-exam OCR"
-          Invoke-PyStandCheck -Arguments @("--ocr-file", "samples\lab_report_two_column.png", "--mode", "lab_report") -Label "two-column-lab OCR"
-
-          $env:QT_QPA_PLATFORM = "offscreen"
-          $proc = Start-Process -FilePath $exe -WorkingDirectory $package -PassThru
-          try {
-            Start-Sleep -Seconds 10
-            if ($proc.HasExited) {
-              $detail = if (Test-Path $errorFile) { (Get-Content $errorFile -Raw) -replace "`r?`n", " | " } else { "No startup-error.txt" }
-              Write-Host "::error title=PyStand GUI exited early::code $($proc.ExitCode): $detail"
-              throw "PyStand GUI exited early with code $($proc.ExitCode)."
-            }
-          } finally {
-            if (-not $proc.HasExited) { Stop-Process -Id $proc.Id -Force }
-          }
-
-          if (Get-ChildItem $package -Recurse -Directory -Filter __pycache__) {
-            throw "PyStand package wrote a __pycache__ directory."
-          }
-
-      - name: Upload experimental PyStand package
-        uses: actions/upload-artifact@v4
-        with:
-          name: HIS-OCR-windows-x64-pystand-test-${{ github.run_number }}
-          path: dist/HIS-OCR-PyStand
           if-no-files-found: error
           retention-days: 30
