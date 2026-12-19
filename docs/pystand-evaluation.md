@@ -14,6 +14,11 @@ allowlist to the staged runtime reduces the official package from 316.5 MiB to
 250.3 MiB uncompressed (20.9%) and from 145,759,407 to 118,819,059 bytes for
 the GitHub artifact (18.5%). All automated checks passed after the trim.
 
+Continuing the size work then replaced the OpenCV runtime operations with
+Pillow and NumPy. The final official package is 188.4 MiB uncompressed (192
+files) and 97,306,525 bytes for the GitHub artifact: a 40.5% uncompressed and
+33.2% artifact reduction from the original 316.5 MiB / 145,759,407 bytes.
+
 ## Measurements
 
 These are the same source tree and Windows runner. Uncompressed sizes are the
@@ -24,7 +29,8 @@ sum of file bytes reported by `scripts/package_size_report.py`.
 | PyInstaller, before trim | 316.5 MiB | 343 | 139.0 MiB (145,759,407 bytes) |
 | PyStand, full site-packages | 479.3 MiB | 4,345 | 194.1 MiB (203,521,705 bytes) |
 | PyStand, trimmed | 268.8 MiB | 1,570 | 117.9 MiB (123,667,069 bytes) |
-| PyInstaller, trimmed | 250.3 MiB | 213 | 113.3 MiB (118,819,059 bytes) |
+| PyInstaller, dependency trim | 250.3 MiB | 213 | 113.3 MiB (118,819,059 bytes) |
+| PyInstaller, final (OpenCV removed) | 188.4 MiB | 192 | 92.8 MiB (97,306,525 bytes) |
 
 The trimmed PyStand build is 18.5 MiB larger than the trimmed PyInstaller
 build. The proposed migration gate of at least a 25% reduction was not met.
@@ -60,8 +66,10 @@ create their runtime directory:
   Chinese Qt translations, MSVC runtime DLLs, and the `shiboken6` package.
   QML/Quick, Designer, OpenGL software rendering, other Qt modules and tools,
   resources, non-Chinese translations, headers and type stubs are omitted.
-- Remove OpenCV's unused FFmpeg video codec DLL and `cv2/data` sample data.
-  Core image loading and all OCR use remain.
+- Replace OpenCV with Pillow for supported image-file decoding and NumPy for
+  bilinear resizing, Otsu thresholding, morphology, connected components,
+  minimum-area boxes, polygon scores, and perspective crops. The runtime
+  dependency is Pillow instead of `opencv-python-headless`.
 - Remove optional onnxruntime tools, quantization, transformers, datasets, and
   backend helpers.
 - Remove PySide6 distribution SBOM documents while retaining the metadata
@@ -69,19 +77,16 @@ create their runtime directory:
 
 ## Remaining size levers
 
-Further meaningful reduction requires changing what is bundled rather than
-the launcher. The largest remaining files are `cv2/cv2.pyd` (71.3 MiB),
-onnxruntime's two main binaries (44.0 MiB), the two OCR models (29.7 MiB),
-NumPy/OpenBLAS (about 40 MiB) and the Qt DLLs (about 26 MiB). Replacing the
-OpenCV-dependent image operations with Pillow/NumPy is the largest potential
-win, but it affects OCR detection and is a separate change with fresh
-accuracy and regression testing. Model quantization, font subsetting and
-UPX-style binary packing were not used because of accuracy, text-coverage,
-antivirus, or signability risk.
+The largest remaining files are the two onnxruntime binaries (44.0 MiB), the
+two OCR models (29.7 MiB), NumPy's OpenBLAS library (19.6 MiB), the Qt runtime
+DLLs (about 26 MiB), and Pillow's AVIF extension (7.5 MiB). Pillow's unused
+image-format plugins are the next small candidate. Model quantization, font
+subsetting and UPX-style binary packing were not used because of accuracy,
+text-coverage, antivirus, or signability risk.
 
 ## Manual acceptance still required
 
-CI runs the trimmed package offscreen and exercises the OCR/CLI paths. A
-Windows 10 desktop check of the trimmed package still needs to confirm
-interactive display, keyboard/global hotkeys, screenshots, dialogs, and
-window snapping. The build is unsigned.
+CI runs the final package with both the offscreen and Windows Qt platform
+plugins and exercises the OCR/CLI paths. A Windows 10 desktop check of the
+trimmed package still needs to confirm keyboard/global hotkeys, screenshots,
+dialogs, and window snapping. The build is unsigned.
