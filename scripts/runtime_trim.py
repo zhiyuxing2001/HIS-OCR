@@ -1,4 +1,4 @@
-"""Conservative size trimming for the experimental PyStand staging tree."""
+"""Conservative size trimming for staged Windows runtime directories."""
 
 from __future__ import annotations
 

@@ -20,6 +20,8 @@ from datetime import UTC, datetime
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
+from runtime_trim import trim_site_packages
+
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
 OUTPUT = DIST / "HIS-OCR"
@@ -87,6 +89,7 @@ def _build() -> None:
         command.extend(["--copy-metadata", distribution])
     command.append(str(ROOT / "scripts" / "package_entry.py"))
     subprocess.run(command, cwd=ROOT, check=True)
+    trim_site_packages(OUTPUT / "_internal")
 
 
 def _write_samples(directory: Path) -> None:

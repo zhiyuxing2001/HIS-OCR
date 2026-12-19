@@ -23,7 +23,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from package_windows import _commit_id, _write_samples, _write_usage
-from pystand_trim import trim_site_packages
+from runtime_trim import trim_site_packages
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
